@@ -74,6 +74,7 @@ class RecordingStudioBroadcastsTest < Minitest::Test
     assert_includes readme, github_gem_pin(
       "recording_studio_publishable", "~> 1.5", "RecordingStudio_publishable", "v1.5.0"
     )
+    refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.7.1"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.7.0"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.6.0"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.5.0"'
