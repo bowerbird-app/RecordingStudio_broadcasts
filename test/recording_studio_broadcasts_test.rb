@@ -4,7 +4,7 @@ require "test_helper"
 
 class RecordingStudioBroadcastsTest < Minitest::Test
   def test_version_matches_release
-    assert_equal "0.7.0", ::RecordingStudioBroadcasts::VERSION
+    assert_equal "0.7.1", ::RecordingStudioBroadcasts::VERSION
   end
 
   def test_engine_exists
@@ -68,11 +68,12 @@ class RecordingStudioBroadcastsTest < Minitest::Test
     readme = File.read(File.expand_path("../README.md", __dir__))
 
     assert_includes readme, github_gem_pin(
-      "recording_studio_broadcasts", "~> 0.7", "RecordingStudio_broadcasts", "v0.7.0"
+      "recording_studio_broadcasts", "~> 0.7", "RecordingStudio_broadcasts", "v0.7.1"
     )
     assert_includes readme, github_gem_pin(
       "recording_studio_publishable", "~> 1.5", "RecordingStudio_publishable", "v1.5.0"
     )
+    refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.7.0"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.6.0"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.5.0"'
   end
