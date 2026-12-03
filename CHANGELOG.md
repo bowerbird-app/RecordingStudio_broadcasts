@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.7.1]
+
+### Security
+
+- The development Gemfile and the dummy app pin Puma `8.1.4`. `8.1.0` matches [GHSA-4v6q-hvv7-49h9](https://github.com/puma/puma/security/advisories/GHSA-4v6q-hvv7-49h9) and [GHSA-rhww-p99c-hgj9](https://github.com/puma/puma/security/advisories/GHSA-rhww-p99c-hgj9). `8.1.3` also fixes [GHSA-r3wq-wqc8-m4pv](https://github.com/puma/puma/security/advisories/GHSA-r3wq-wqc8-m4pv), [GHSA-rhp6-mwcq-4p4c](https://github.com/puma/puma/security/advisories/GHSA-rhp6-mwcq-4p4c), [GHSA-9v95-fm6g-2gj5](https://github.com/puma/puma/security/advisories/GHSA-9v95-fm6g-2gj5), [GHSA-w67v-xw8r-x55m](https://github.com/puma/puma/security/advisories/GHSA-w67v-xw8r-x55m), and [GHSA-7q89-p6pc-544r](https://github.com/puma/puma/security/advisories/GHSA-7q89-p6pc-544r). `8.1.4` is the current patch on that line.
+- The dummy lock moves `net-ssh` from `7.3.8` to `7.3.10`. Kamal requires `~> 7.3`. `7.3.10` covers [GHSA-hjwv-j52r-xcg7](https://github.com/net-ssh/net-ssh/security/advisories/GHSA-hjwv-j52r-xcg7) and [GHSA-qcf4-j55x-72hv](https://github.com/net-ssh/net-ssh/security/advisories/GHSA-qcf4-j55x-72hv).
+- Both lockfiles move `websocket-driver` from `0.8.2` to `0.9.2`, and `websocket-extensions` from `0.1.5` to `0.3.0` because `0.9.2` requires it. Versions from `0.9.0` fix [GHSA-pf93-24xc-xgxc](https://github.com/faye/websocket-driver-ruby/security/advisories/GHSA-pf93-24xc-xgxc).
+- The dummy lock moves Brakeman from `8.1.0` to `8.1.1`. `test/dummy/bin/brakeman` passes `--ensure-latest`, so the older lock exits 5 before the scan. Brakeman 8.1.1 then reports [CVE-2026-132825](https://www.ruby-lang.org/en/news/2026/11/18/multiple-vulnerabilities-in-regexp-and-string/) because `.ruby-version` was `3.3.6`. Both `.ruby-version` files are now `3.3.14`. The scan reports no warnings.
+
+### Upgrade notes
+
+- There is no Broadcasts migration. The gemspec does not depend on Puma, net-ssh, or websocket-driver.
+- Change a copied `gem "puma", "8.1.0"` pin to `"8.1.4"`.
+- In the host Gemfile.lock, move `net-ssh` to `7.3.10` on the `7.3` line and `websocket-driver` to `0.9.2`.
+- Compare [v0.7.0...v0.7.1](https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.7.0...v0.7.1).
+
 ## [0.8.0]
 
 ### Changed
@@ -18,22 +34,6 @@
 - A sent broadcast keeps `notification_id` on its recipient rows. After this migration those ids do not match a notification row.
 - There is no Broadcasts migration. Audience filters, opt-outs, suppressions, and the idempotency key `broadcast/<recording id>` are unchanged.
 - Compare [v0.7.1...v0.8.0](https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.7.1...v0.8.0).
-
-## [0.7.1]
-
-### Security
-
-- The development Gemfile and the dummy app pin Puma `8.1.4`. `8.1.0` matches [GHSA-4v6q-hvv7-49h9](https://github.com/puma/puma/security/advisories/GHSA-4v6q-hvv7-49h9) and [GHSA-rhww-p99c-hgj9](https://github.com/puma/puma/security/advisories/GHSA-rhww-p99c-hgj9). `8.1.3` also fixes [GHSA-r3wq-wqc8-m4pv](https://github.com/puma/puma/security/advisories/GHSA-r3wq-wqc8-m4pv), [GHSA-rhp6-mwcq-4p4c](https://github.com/puma/puma/security/advisories/GHSA-rhp6-mwcq-4p4c), [GHSA-9v95-fm6g-2gj5](https://github.com/puma/puma/security/advisories/GHSA-9v95-fm6g-2gj5), [GHSA-w67v-xw8r-x55m](https://github.com/puma/puma/security/advisories/GHSA-w67v-xw8r-x55m), and [GHSA-7q89-p6pc-544r](https://github.com/puma/puma/security/advisories/GHSA-7q89-p6pc-544r). `8.1.4` is the current patch on that line.
-- The dummy lock moves `net-ssh` from `7.3.8` to `7.3.10`. Kamal requires `~> 7.3`. `7.3.10` covers [GHSA-hjwv-j52r-xcg7](https://github.com/net-ssh/net-ssh/security/advisories/GHSA-hjwv-j52r-xcg7) and [GHSA-qcf4-j55x-72hv](https://github.com/net-ssh/net-ssh/security/advisories/GHSA-qcf4-j55x-72hv).
-- Both lockfiles move `websocket-driver` from `0.8.2` to `0.9.2`, and `websocket-extensions` from `0.1.5` to `0.3.0` because `0.9.2` requires it. Versions from `0.9.0` fix [GHSA-pf93-24xc-xgxc](https://github.com/faye/websocket-driver-ruby/security/advisories/GHSA-pf93-24xc-xgxc).
-- The dummy lock moves Brakeman from `8.1.0` to `8.1.1`. `test/dummy/bin/brakeman` passes `--ensure-latest`, so the older lock exits 5 before the scan. Brakeman 8.1.1 then reports [CVE-2026-132825](https://www.ruby-lang.org/en/news/2026/11/18/multiple-vulnerabilities-in-regexp-and-string/) because `.ruby-version` was `3.3.6`. Both `.ruby-version` files are now `3.3.14`. The scan reports no warnings.
-
-### Upgrade notes
-
-- There is no Broadcasts migration. The gemspec does not depend on Puma, net-ssh, or websocket-driver.
-- Change a copied `gem "puma", "8.1.0"` pin to `"8.1.4"`.
-- In the host Gemfile.lock, move `net-ssh` to `7.3.10` on the `7.3` line and `websocket-driver` to `0.9.2`.
-- Compare [v0.7.0...v0.7.1](https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.7.0...v0.7.1).
 
 ## [0.7.0]
 
