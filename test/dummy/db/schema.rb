@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_19_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_042239) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -341,8 +341,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_120000) do
     t.uuid "notifiable_id"
     t.uuid "recording_id"
     t.uuid "root_recording_id"
-    t.string "title", null: false
-    t.text "body"
     t.string "url"
     t.jsonb "metadata", default: {}, null: false
     t.string "idempotency_key"
@@ -353,8 +351,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_120000) do
     t.datetime "cleared_at"
     t.boolean "inbox", default: true, null: false
     t.string "thread_key"
+    t.string "title_key", null: false
+    t.string "body_key"
+    t.jsonb "params", default: {}, null: false
+    t.index ["recipient_type", "recipient_id", "created_at", "id"], name: "idx_rsn_notifications_inbox", order: { created_at: :desc, id: :desc }, where: "((archived_at IS NULL) AND (inbox = true))"
     t.index ["recipient_type", "recipient_id", "idempotency_key"], name: "idx_rsn_notifications_idempotency", unique: true, where: "(idempotency_key IS NOT NULL)"
     t.index ["recipient_type", "recipient_id", "notification_type"], name: "idx_rsn_notifications_recipient_type"
+    t.index ["recipient_type", "recipient_id"], name: "idx_rsn_notifications_unread", where: "((read_at IS NULL) AND (cleared_at IS NULL) AND (archived_at IS NULL) AND (inbox = true))"
     t.index ["recording_id"], name: "idx_rsn_notifications_recording"
     t.index ["root_recording_id", "created_at"], name: "idx_rsn_notifications_root_created"
   end

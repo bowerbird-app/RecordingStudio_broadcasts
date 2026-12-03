@@ -4,7 +4,7 @@ require "test_helper"
 
 class RecordingStudioBroadcastsTest < Minitest::Test
   def test_version_matches_release
-    assert_equal "0.7.1", ::RecordingStudioBroadcasts::VERSION
+    assert_equal "0.8.0", ::RecordingStudioBroadcasts::VERSION
   end
 
   def test_engine_exists
@@ -14,11 +14,11 @@ class RecordingStudioBroadcastsTest < Minitest::Test
   def test_gemspec_pins_sibling_gems
     gemspec = File.read(File.expand_path("../recording_studio_broadcasts.gemspec", __dir__))
 
-    assert_includes gemspec, 'spec.add_dependency "recording_studio", ">= 7.0", "< 8.0"'
+    assert_includes gemspec, 'spec.add_dependency "recording_studio", ">= 7.1", "< 8.0"'
     assert_includes gemspec, 'spec.add_dependency "recording_studio_accessible", ">= 0.44.0", "< 1.0"'
     assert_includes gemspec, 'spec.add_dependency "recording_studio_admin", ">= 2.16.0", "< 3.0"'
-    assert_includes gemspec, 'spec.add_dependency "recording_studio_notifications", ">= 0.18.0", "< 1.0"'
-    assert_includes gemspec, 'spec.add_dependency "recording_studio_notifications_email", ">= 0.5.4", "< 1.0"'
+    assert_includes gemspec, 'spec.add_dependency "recording_studio_notifications", ">= 0.23.0", "< 1.0"'
+    assert_includes gemspec, 'spec.add_dependency "recording_studio_notifications_email", ">= 0.8.0", "< 1.0"'
     assert_includes gemspec, 'spec.add_dependency "recording_studio_publishable", ">= 1.0.0"'
     refute_includes gemspec, 'recording_studio_publishable", ">= 1.0.0", "<'
     assert_includes gemspec, 'spec.add_dependency "recording_studio_attachable", ">= 0.28.0", "< 1.0"'
@@ -40,6 +40,7 @@ class RecordingStudioBroadcastsTest < Minitest::Test
     cursor_files = spec.files.select { |path| path == ".cursor" || path.split("/").include?(".cursor") }
 
     assert_empty cursor_files, "gemspec must not package .cursor/ (got #{cursor_files.inspect})"
+    assert_includes spec.files, "config/locales/en.yml"
   end
 
   def test_cursor_environment_is_repo_managed_without_snapshot
@@ -68,11 +69,12 @@ class RecordingStudioBroadcastsTest < Minitest::Test
     readme = File.read(File.expand_path("../README.md", __dir__))
 
     assert_includes readme, github_gem_pin(
-      "recording_studio_broadcasts", "~> 0.7", "RecordingStudio_broadcasts", "v0.7.1"
+      "recording_studio_broadcasts", "~> 0.8", "RecordingStudio_broadcasts", "v0.8.0"
     )
     assert_includes readme, github_gem_pin(
       "recording_studio_publishable", "~> 1.5", "RecordingStudio_publishable", "v1.5.0"
     )
+    refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.7.1"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.7.0"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.6.0"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.5.0"'
@@ -96,7 +98,7 @@ class RecordingStudioBroadcastsTest < Minitest::Test
       github_gem_pin("recording_studio_icons", "~> 0.5", "RecordingStudio_icons", "v0.5.0", require_gem: false),
       github_gem_pin("recording_studio_logs", "~> 0.9", "RecordingStudio_logs", "v0.9.0"),
       github_gem_pin("recording_studio_metrics", "~> 0.10", "RecordingStudio_metrics", "v0.10.0"),
-      github_gem_pin("recording_studio_notifications", "~> 0.21", "RecordingStudio_notifications", "v0.21.0"),
+      github_gem_pin("recording_studio_notifications", "~> 0.23", "RecordingStudio_notifications", "v0.23.0"),
       github_gem_pin("recording_studio_publishable", "~> 1.5", "RecordingStudio_publishable", "v1.5.0")
     ]
     root = File.read(File.expand_path("../Gemfile", __dir__))
@@ -112,8 +114,8 @@ class RecordingStudioBroadcastsTest < Minitest::Test
           github: "bowerbird-app/RecordingStudio_moveable", tag: "v6.1.0", require: false
     PIN
     assert_includes root, <<~PIN
-      gem "recording_studio_notifications_email", "~> 0.7",
-          github: "bowerbird-app/RecordingStudio_notifications_email", tag: "v0.7.0"
+      gem "recording_studio_notifications_email", "~> 0.8",
+          github: "bowerbird-app/RecordingStudio_notifications_email", tag: "v0.8.0"
     PIN
     assert_includes root, <<~PIN
       gem "recording_studio_root_switchable", "~> 0.17",
@@ -127,7 +129,7 @@ class RecordingStudioBroadcastsTest < Minitest::Test
       "recording_studio_moveable", "~> 6.1", "RecordingStudio_moveable", "v6.1.0", require_gem: false
     )
     assert_includes dummy, github_gem_pin(
-      "recording_studio_notifications_email", "~> 0.7", "RecordingStudio_notifications_email", "v0.7.0"
+      "recording_studio_notifications_email", "~> 0.8", "RecordingStudio_notifications_email", "v0.8.0"
     )
     assert_includes dummy, github_gem_pin(
       "recording_studio_root_switchable", "~> 0.17", "RecordingStudio_root_switchable", "v0.17.0"
@@ -140,6 +142,24 @@ class RecordingStudioBroadcastsTest < Minitest::Test
   def github_gem_pin(name, requirement, repo, tag, require_gem: true)
     pin = %(gem "#{name}", "#{requirement}", github: "bowerbird-app/#{repo}", tag: "#{tag}")
     require_gem ? pin : "#{pin}, require: false"
+  end
+
+  def test_dummy_schema_stores_notification_translation_keys
+    schema = File.read(File.expand_path("dummy/db/schema.rb", __dir__))
+    migration_path = Dir.glob(
+      File.expand_path("dummy/db/migrate/*_replace_notification_text_with_translation_keys*.rb", __dir__)
+    ).max
+    assert migration_path, "expected the Notifications translation-key migration in dummy db/migrate"
+    migration = File.read(migration_path)
+    table = schema[/create_table "recording_studio_notifications_notifications".*?^  end/m]
+
+    assert_includes migration, "DELETE FROM recording_studio_notifications_notifications"
+    assert_includes migration, "ActiveRecord::IrreversibleMigration"
+    assert_includes table, 't.string "title_key", null: false'
+    assert_includes table, 't.string "body_key"'
+    assert_includes table, 't.jsonb "params", default: {}, null: false'
+    refute_includes table, 't.string "title"'
+    refute_includes table, 't.text "body"'
   end
 
   def test_dummy_schema_includes_accessible_depends_on_recording_id

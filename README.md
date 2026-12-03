@@ -6,22 +6,31 @@ Each broadcast is a Recording under the admin root, so edits and status changes 
 
 ## Install
 
-These gems are not on RubyGems. Broadcasts 0.7.1 needs Recording Studio 7.8 and Publishable 1.5.0. Pin them from GitHub in the host `Gemfile`:
+These gems are not on RubyGems. Broadcasts 0.8.0 needs Recording Studio 7.8, Notifications 0.23.0, the email channel 0.8.0, and Publishable 1.5.0. Pin them from GitHub in the host `Gemfile`:
 
 ```ruby
 gem "recording_studio", "~> 7.8", github: "bowerbird-app/RecordingStudio", tag: "v7.8.0"
 gem "recording_studio_accessible", "~> 0.58", github: "bowerbird-app/RecordingStudio_accessible", tag: "v0.58.0"
 gem "recording_studio_admin", "~> 2.20", github: "bowerbird-app/RecordingStudio_admin", tag: "v2.20.0"
-gem "recording_studio_notifications", "~> 0.21", github: "bowerbird-app/RecordingStudio_notifications", tag: "v0.21.0"
-gem "recording_studio_notifications_email", "~> 0.7", github: "bowerbird-app/RecordingStudio_notifications_email", tag: "v0.7.0"
+gem "recording_studio_notifications", "~> 0.23", github: "bowerbird-app/RecordingStudio_notifications", tag: "v0.23.0"
+gem "recording_studio_notifications_email", "~> 0.8", github: "bowerbird-app/RecordingStudio_notifications_email", tag: "v0.8.0"
 gem "recording_studio_attachable", "~> 0.34", github: "bowerbird-app/RecordingStudio_attachable", tag: "v0.34.0"
 gem "recording_studio_publishable", "~> 1.5", github: "bowerbird-app/RecordingStudio_publishable", tag: "v1.5.0"
-gem "recording_studio_broadcasts", "~> 0.7", github: "bowerbird-app/RecordingStudio_broadcasts", tag: "v0.7.1"
+gem "recording_studio_broadcasts", "~> 0.8", github: "bowerbird-app/RecordingStudio_broadcasts", tag: "v0.8.0"
 ```
 
 Create roots with `RecordingStudio.create_root_recording!(recordable, actor:)`. `root_recording_for` only finds one. The events table needs `root_recording_id` (`bin/rails generate recording_studio:migrations`). Admin 2.16 uses `access_recording_resolver`. Kept recordings are `Recording.kept`.
 
-Install Admin, Notifications, the email channel, and Publishable first, following their READMEs. Publishable's recordable includes Attachable, so install that gem too. Then:
+Install Admin, Notifications, the email channel, and Publishable first, following their READMEs. Publishable's recordable includes Attachable, so install that gem too. Notifications 0.23 stores the subject and body as translation params. Copy its migrations and migrate before you send.
+
+```bash
+bin/rails recording_studio_notifications:install:migrations
+bin/rails db:migrate
+```
+
+`20261203010000_replace_notification_text_with_translation_keys` deletes every notification, delivery, and reply. Preference rows stay. `down` is irreversible. A broadcast you already sent keeps `notification_id` on its recipient rows. Those ids no longer match a notification.
+
+Install Publishable and Broadcasts next.
 
 ```bash
 bin/rails generate recording_studio_publishable:install
@@ -101,7 +110,9 @@ RecordingStudioBroadcasts.cancel(recording, actor: user)
 
 `schedule` stores the send time as Publishable's `publish_at`. Publishable enqueues `WindowTransitionJob` for that time, and the published event sends the broadcast. A publish time that is already due sends immediately. Unpublishing before that time returns the broadcast to draft and sends nothing. `sent_at` is set when sending starts, so a second publish, a reschedule, or a job from an older clock cannot send twice.
 
-Launch copies the ready audience into a recipients table, then enqueues `RecordingStudioNotifications.notify_fan_out` for that snapshot. Notifications writes the rows in chunks of 1,000. One idempotency key per broadcast means a retry does not email the same person again. Someone who turns product updates off after launch is skipped and counted. A suppressed address is skipped when the email channel refuses it, and counted. Cancel marks people who are still waiting as skipped, and later chunks leave them out. A chunk already loaded, up to 1,000 people, can still be emailed. The detail page counts Waiting, Sending, Sent, Skipped, and Failed from the snapshot rows. A test send is one synchronous notification, with its own idempotency key. The unsubscribe link and `List-Unsubscribe` headers come from the email channel.
+Launch copies the ready audience into a recipients table, then enqueues `RecordingStudioNotifications.notify_fan_out` for that snapshot. Notifications writes the rows in chunks of 1,000. One idempotency key per broadcast, `broadcast/<recording id>`, means a retry does not email the same person again. Someone who turns product updates off after launch is skipped and counted. A suppressed address is skipped when the email channel refuses it, and counted. Cancel marks people who are still waiting as skipped, and later chunks leave them out. A chunk already loaded, up to 1,000 people, can still be emailed. The detail page counts Waiting, Sending, Sent, Skipped, and Failed from the snapshot rows. A test send is one synchronous notification, with its own idempotency key. The unsubscribe link and `List-Unsubscribe` headers come from the email channel.
+
+`notify_fan_out` and the test send pass `title_key`, `body_key`, and `params`. The subject and body are the `title` and `body` params. Notifications stores those params and renders `recording_studio_broadcasts.notices.title` and `.body` in the recipient's locale when the email is built. A subject or body that contains `%{...}` is inserted once. It is not interpolated again. HTML in that text is escaped in the email.
 
 ## Development
 

@@ -14,10 +14,10 @@ module RecordingStudioBroadcasts
     private
 
     def fan_out(recording, actor)
-      broadcast = recording.recordable
       {
         recipient_scope: Delivery::SCOPE, idempotency_key: Delivery.idempotency_key(recording),
-        notification_type: NOTIFICATION_TYPE, title: broadcast.subject, body: broadcast.body,
+        notification_type: NOTIFICATION_TYPE,
+        **Delivery.notice_attributes(recording.recordable),
         actor:, recording:, channels: [:email], inbox: false
       }
     end

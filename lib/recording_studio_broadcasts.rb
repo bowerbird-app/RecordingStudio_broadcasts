@@ -15,6 +15,10 @@ require "recording_studio_broadcasts/engine"
 
 module RecordingStudioBroadcasts
   NOTIFICATION_TYPE = :product_update
+  NOTICE_LABEL_KEY = "recording_studio_broadcasts.notices.label"
+  NOTICE_DESCRIPTION_KEY = "recording_studio_broadcasts.notices.description"
+  NOTICE_TITLE_KEY = "recording_studio_broadcasts.notices.title"
+  NOTICE_BODY_KEY = "recording_studio_broadcasts.notices.body"
   AFTER_SERVICE_LATCH = :recording_studio_broadcasts_publishable_after_service
   LIFECYCLE_LISTENERS = {
     published: ->(event) { Campaign.deliver_published(event.payload) },

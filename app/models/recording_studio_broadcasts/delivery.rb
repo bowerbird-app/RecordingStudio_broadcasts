@@ -66,11 +66,18 @@ module RecordingStudioBroadcasts
       end
     end
 
+    def notice_attributes(broadcast)
+      {
+        title_key: NOTICE_TITLE_KEY,
+        body_key: NOTICE_BODY_KEY,
+        params: { title: broadcast.subject, body: broadcast.body }
+      }
+    end
+
     def notify(recording, recipient, idempotency_key)
-      broadcast = recording.recordable
       RecordingStudioNotifications.notify(
         notification_type: NOTIFICATION_TYPE, recipient:, idempotency_key:,
-        title: broadcast.subject, body: broadcast.body,
+        **notice_attributes(recording.recordable),
         channels: [:email], inbox: false, deliver_later: false
       )
     end
