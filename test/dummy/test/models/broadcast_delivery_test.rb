@@ -34,6 +34,13 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
     text = mail.text_part.decoded
     assert_equal "What's new in October", mail.subject
     assert_includes text, "We shipped broadcasts."
+    notice = RecordingStudioNotifications::Notification.find_by!(
+      recipient: @bob, idempotency_key: Delivery.idempotency_key(@recording)
+    )
+    assert_equal RecordingStudioBroadcasts::NOTICE_TITLE_KEY, notice.title_key
+    assert_equal RecordingStudioBroadcasts::NOTICE_BODY_KEY, notice.body_key
+    assert_equal "What's new in October", notice.title
+    assert_equal "We shipped broadcasts.", notice.body
     assert_equal 1, text.scan("Unsubscribe:").size
     assert_match %r{\A<http://example.com/notifications/unsubscribe/product_update/email\?token=.+>\z},
                  mail["List-Unsubscribe"].value
@@ -142,6 +149,39 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
     assert_equal [ "skipped", "suppressed" ], [ row.status, row.skip_reason ]
     assert_equal [ "ann@example.com" ], ActionMailer::Base.deliveries.flat_map(&:to)
     assert_equal "completed", broadcast_status(@recording)
+  end
+
+  test "a subject and body with percent signs, interpolation markers, and HTML go out as written" do
+    subject_line = "50% off %{foo}"
+    body = "Save 50% on <b>plans</b> %{foo}"
+    recording = create_broadcast(actor: @ann, subject: subject_line, body: body)
+
+    notification = nil
+    assert_emails(1) { notification = RecordingStudioBroadcasts.test_send(recording, actor: @ann) }
+
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal subject_line, mail.subject
+    assert_equal subject_line, notification.title
+    assert_equal body, notification.body
+    assert_equal subject_line, notification.params["title"]
+    assert_equal body, notification.params["body"]
+    assert_includes mail.text_part.decoded, body
+    assert_includes mail.html_part.decoded, "Save 50% on &lt;b&gt;plans&lt;/b&gt; %{foo}"
+    refute_includes mail.html_part.decoded, "<b>plans</b>"
+  end
+
+  test "notice translations load from the gem locale" do
+    locale = RecordingStudioBroadcasts::Engine.root.join("config/locales/en.yml")
+    assert_includes I18n.load_path.map { |path| File.expand_path(path) }, locale.to_s
+
+    assert_equal "Hello", I18n.t(RecordingStudioBroadcasts::NOTICE_TITLE_KEY, title: "Hello")
+    assert_equal "Body", I18n.t(RecordingStudioBroadcasts::NOTICE_BODY_KEY, body: "Body")
+    assert_equal "Product update", RecordingStudioNotifications::Translation.translate(
+      RecordingStudioBroadcasts::NOTICE_LABEL_KEY
+    )
+    assert_equal "Email about what's new.", RecordingStudioNotifications::Translation.translate(
+      RecordingStudioBroadcasts::NOTICE_DESCRIPTION_KEY
+    )
   end
 
   test "a test send emails only the person asking and leaves the draft alone" do

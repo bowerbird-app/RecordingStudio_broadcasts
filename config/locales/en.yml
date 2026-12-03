@@ -1,0 +1,7 @@
+en:
+  recording_studio_broadcasts:
+    notices:
+      label: Product update
+      description: Email about what's new.
+      title: "%{title}"
+      body: "%{body}"

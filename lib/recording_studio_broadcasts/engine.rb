@@ -51,7 +51,8 @@ module RecordingStudioBroadcasts
       RecordingStudio.register_recordable_type("RecordingStudioBroadcasts::Broadcast")
       RecordingStudioNotifications.register_notification_type(
         RecordingStudioBroadcasts::NOTIFICATION_TYPE,
-        label: "Product update",
+        label_key: RecordingStudioBroadcasts::NOTICE_LABEL_KEY,
+        description_key: RecordingStudioBroadcasts::NOTICE_DESCRIPTION_KEY,
         inbox: false,
         default_channels: [:email],
         available_channels: [:email],

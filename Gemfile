@@ -18,9 +18,9 @@ gem "recording_studio_logs", "~> 0.9", github: "bowerbird-app/RecordingStudio_lo
 gem "recording_studio_metrics", "~> 0.10", github: "bowerbird-app/RecordingStudio_metrics", tag: "v0.10.0"
 gem "recording_studio_moveable", "~> 6.1",
     github: "bowerbird-app/RecordingStudio_moveable", tag: "v6.1.0", require: false
-gem "recording_studio_notifications", "~> 0.21", github: "bowerbird-app/RecordingStudio_notifications", tag: "v0.21.0"
-gem "recording_studio_notifications_email", "~> 0.7",
-    github: "bowerbird-app/RecordingStudio_notifications_email", tag: "v0.7.0"
+gem "recording_studio_notifications", "~> 0.23", github: "bowerbird-app/RecordingStudio_notifications", tag: "v0.23.0"
+gem "recording_studio_notifications_email", "~> 0.8",
+    github: "bowerbird-app/RecordingStudio_notifications_email", tag: "v0.8.0"
 gem "recording_studio_publishable", "~> 1.5", github: "bowerbird-app/RecordingStudio_publishable", tag: "v1.5.0"
 gem "recording_studio_root_switchable", "~> 0.17",
     github: "bowerbird-app/RecordingStudio_root_switchable", tag: "v0.17.0"

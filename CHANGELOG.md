@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.8.0]
+
+### Changed
+
+- Requires Notifications `>= 0.23.0`, `< 1.0` and Notifications Email `>= 0.8.0`, `< 1.0`. The Recording Studio floor is `>= 7.1`, `< 8.0`, because those releases require it. Publishable stays `>= 1.0.0`.
+- Development and dummy pins move Notifications to `~> 0.23` (`v0.23.0`) and Notifications Email to `~> 0.8` (`v0.8.0`). The other pins stay on the 0.7.0 set, including Recording Studio `v7.8.0`.
+- Product updates register with `label_key` and `description_key`. `notify` and `notify_fan_out` pass `title_key`, `body_key`, and `params`. The subject and body are stored as params and rendered from `config/locales/en.yml` when the email is built.
+- The dummy app installs Notifications migrations `add_inbox_indexes_to_recording_studio_notifications_notifications` and `replace_notification_text_with_translation_keys` with `recording_studio_notifications:install:migrations`. The translation-key migration is Notifications `20261203010000_replace_notification_text_with_translation_keys`. The installer stamps a new time on the copy.
+
+### Upgrade notes
+
+- Pin Notifications to tag `v0.23.0` and Notifications Email to tag `v0.8.0`. Recording Studio must be `>= 7.1` and `< 8.0`. A host already on `v7.8.0` can stay there.
+- Run `bin/rails recording_studio_notifications:install:migrations`, then `bin/rails db:migrate`. Migration `20261203010000_replace_notification_text_with_translation_keys` deletes every notification, delivery, and reply. Preference rows stay. `down` raises `ActiveRecord::IrreversibleMigration`.
+- A sent broadcast keeps `notification_id` on its recipient rows. After this migration those ids do not match a notification row.
+- There is no Broadcasts migration. Audience filters, opt-outs, suppressions, and the idempotency key `broadcast/<recording id>` are unchanged.
+- Compare [v0.7.0...v0.8.0](https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.7.0...v0.8.0).
+
 ## [0.7.0]
 
 ### Changed
@@ -146,5 +163,6 @@
 - `launch`, `schedule`, `cancel`, and `test_send` commands. Sending snapshots the audience into `recording_studio_broadcast_recipients` and delivers in batches through `recording_studio_notifications` email. Unsubscribe links and `List-Unsubscribe` headers come from `recording_studio_notifications_email` 0.3.15.
 - Install generator for the initializer and the admin section key, and a migrations generator.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.6.0...v0.7.0
