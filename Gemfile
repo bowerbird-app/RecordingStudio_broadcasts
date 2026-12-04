@@ -28,6 +28,7 @@ gem "recording_studio_trashable", "~> 1.3", github: "bowerbird-app/RecordingStud
 
 gem "devise"
 gem "puma", "8.1.4"
+gem "rack", "3.2.9"
 gem "sprockets-rails"
 
 group :development, :test do

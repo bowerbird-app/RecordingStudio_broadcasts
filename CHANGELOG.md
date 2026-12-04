@@ -11,9 +11,14 @@
 - The composer says a published broadcast is public.
 - A finished send moves to Sent. Completing it uses the actor who started the send, because the delivery job has no current actor.
 
+### Security
+
+- The development Gemfile and the dummy app pin Rack `3.2.9`. `3.2.8` matches [GHSA-58mf-c3jj-277p](https://github.com/rack/rack/security/advisories/GHSA-58mf-c3jj-277p), [GHSA-frgv-948x-h96g](https://github.com/rack/rack/security/advisories/GHSA-frgv-948x-h96g), and [GHSA-r243-pfwh-7rpx](https://github.com/rack/rack/security/advisories/GHSA-r243-pfwh-7rpx).
+
 ### Upgrade notes
 
 - There is no Broadcasts migration. The idempotency key stays `broadcast/<recording id>`.
+- The gemspec does not depend on Rack. In the host Gemfile.lock, move `rack` to `3.2.9` or newer on the `3.2` line.
 - People who only turned email off will now also get the inbox, unless they turn that off too. Someone who turned every channel off still gets nothing.
 - A host that assumed every recipient got email, and only email, should re-read the audience counts. Ready now means at least one channel would deliver.
 - Compare [v0.8.0...v0.9.0](https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.8.0...v0.9.0).
