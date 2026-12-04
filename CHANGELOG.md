@@ -7,7 +7,7 @@
 ### Changed
 
 - A broadcast goes out on the channels each person already uses. Product updates default to email and the in-app inbox. Channel plugins that are registered when the type is prepared are available too, and stay off until that person turns them on. Broadcasts no longer passes `channels: [:email]` or `inbox: false`.
-- A published broadcast has a public page with the subject and message. Every notice links to it. Email includes the full message and a "View online" link. Shorter channels show the subject and the link. Drafts, scheduled sends, and unpublished broadcasts have no public page.
+- A published broadcast has a public page with the subject and message. The page uses Recording Studio's default layout, `recording_studio/default_layout`. Broadcasts registers the public renderer without a layout, so `RecordingStudioPublishable.configuration.layout` and `RecordingStudio.configuration.layout` still apply. Every notice links to the page. Email includes the full message and a "View online" link. Shorter channels show the subject and the link. Drafts, scheduled sends, and unpublished broadcasts have no public page.
 - The composer says a published broadcast is public.
 - A finished send moves to Sent. Completing it uses the actor who started the send, because the delivery job has no current actor.
 

@@ -237,6 +237,8 @@ class BroadcastsAdminTest < ActionDispatch::IntegrationTest
     get "/published/#{child.id}/#{publishable.slug}"
 
     assert_response :success
+    assert_includes response.body, 'data-recording-studio-default-layout="true"'
+    refute_includes response.body, "max-w-md"
     assert_includes response.body, "October&#39;s notes"
     refute_includes response.body, "October&amp;#39;s notes"
     assert_includes response.body, "The public note."
@@ -249,6 +251,33 @@ class BroadcastsAdminTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "october-s-notes"
     refute_includes response.body, "admin@admin.com"
     refute_includes response.body, "viewer@example.com"
+  end
+
+  test "a host layout replaces the public page layout" do
+    recording = create_broadcast(actor: @admin, subject: "October's notes", body: "The public note.")
+    perform_enqueued_jobs { RecordingStudioBroadcasts.publish_now(recording, actor: @admin) }
+    child = recording.publishable_child_recording
+    path = "/published/#{child.id}/#{recording.reload.current_publishable.slug}"
+    original_publishable = RecordingStudioPublishable.configuration.layout
+    original_core = RecordingStudio.configuration.layout
+
+    RecordingStudio.configuration.layout = "application"
+    get path
+
+    assert_response :success
+    assert_includes response.body, "max-w-md"
+    refute_includes response.body, "data-recording-studio-default-layout"
+
+    RecordingStudio.configuration.layout = nil
+    RecordingStudioPublishable.configuration.layout = "application"
+    get path
+
+    assert_response :success
+    assert_includes response.body, "max-w-md"
+    refute_includes response.body, "data-recording-studio-default-layout"
+  ensure
+    RecordingStudioPublishable.configuration.layout = original_publishable
+    RecordingStudio.configuration.layout = original_core
   end
 
   test "the show page names who changed the send time in Publishable" do

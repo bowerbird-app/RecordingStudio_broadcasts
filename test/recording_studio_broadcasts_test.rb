@@ -208,6 +208,21 @@ class RecordingStudioBroadcastsTest < Minitest::Test
     assert_includes File.read(rule_migration), "create_table :recording_studio_access_rules"
   end
 
+  def test_public_renderer_does_not_hard_code_a_layout
+    engine = File.read(File.expand_path("../lib/recording_studio_broadcasts/engine.rb", __dir__))
+    registration = engine[/register_public_renderer\(.*?\)/m]
+
+    assert_includes registration, 'controller: "recording_studio_broadcasts/publications"'
+    refute_includes registration, "layout:"
+
+    controller = File.read(
+      File.expand_path("../app/controllers/recording_studio_broadcasts/application_controller.rb", __dir__)
+    )
+    assert_includes controller, "recording_studio_layout { RecordingStudioPublishable.configuration.layout }"
+    refute_includes controller, 'layout "application"'
+    refute_includes controller, "recording_studio/default_layout"
+  end
+
   def test_dummy_app_uses_recording_studio_default_layout
     application_controller_path = File.expand_path("dummy/app/controllers/application_controller.rb", __dir__)
     controller_source = File.read(application_controller_path)

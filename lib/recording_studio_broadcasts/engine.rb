@@ -46,6 +46,8 @@ module RecordingStudioBroadcasts
       RecordingStudioBroadcasts.install_publish_delivery!
       RecordingStudioBroadcasts::Delivery.install!
       # A sent broadcast stays published so the withdrawal handler does not see :unpublished.
+      # No layout argument. Nil keeps a host override on Publishable or Core, then
+      # falls through to recording_studio/default_layout.
       RecordingStudioPublishable.configuration.register_public_renderer(
         "RecordingStudioBroadcasts::Broadcast",
         controller: "recording_studio_broadcasts/publications",
