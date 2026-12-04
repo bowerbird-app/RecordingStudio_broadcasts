@@ -4,7 +4,7 @@ en:
       broadcast_published: "%-d %B %Y"
   recording_studio_broadcasts:
     publications:
-      settings: Change what you get
+      settings: Notification settings
     notices:
       label: Product update
       description: News on the channels you already use.

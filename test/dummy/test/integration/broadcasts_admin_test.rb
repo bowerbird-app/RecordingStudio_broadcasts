@@ -272,8 +272,11 @@ class BroadcastsAdminTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, published_on
     assert_includes response.body, "fp-heading--4xl"
-    assert_select "a[href=?]", recording_studio_notifications.settings_path
-    assert_includes response.body, "Change what you get"
+    assert_select "a[href=?]", recording_studio_notifications.settings_path, count: 1 do
+      assert_select "svg"
+      assert_select "span", text: "Notification settings"
+    end
+    refute_includes response.body, "Change what you get"
     assert_includes response.body, "text-[var(--surface-muted-content-color)]"
   end
 

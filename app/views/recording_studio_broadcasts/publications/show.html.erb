@@ -26,11 +26,14 @@
     <% end %>
   <% end %>
   <%= render FlatPack::Link::Component.new(href: recording_studio_notifications.settings_path) do %>
-    <%= render FlatPack::Text::Component.new(
-          text: t("recording_studio_broadcasts.publications.settings"),
-          size: :sm,
-          style: :muted,
-          as: :span
-        ) %>
+    <%= render FlatPack::Cluster::Component.new(gap: :sm, align: :center) do %>
+      <%= render FlatPack::Shared::IconComponent.new(name: :bell, size: :sm) %>
+      <%= render FlatPack::Text::Component.new(
+            text: t("recording_studio_broadcasts.publications.settings"),
+            size: :sm,
+            style: :muted,
+            as: :span
+          ) %>
+    <% end %>
   <% end %>
 <% end %>
