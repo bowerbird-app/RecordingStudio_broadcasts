@@ -257,6 +257,26 @@ class BroadcastsAdminTest < ActionDispatch::IntegrationTest
     refute_includes response.body, "viewer@example.com"
   end
 
+  test "the public page shows the publish date and a link to notification settings" do
+    recording = create_broadcast(actor: @admin, subject: "October's notes", body: "The public note.")
+    perform_enqueued_jobs { RecordingStudioBroadcasts.publish_now(recording, actor: @admin) }
+    publishable = recording.reload.current_publishable
+    child = recording.publishable_child_recording
+    published_on = I18n.l(
+      publishable.publish_at.in_time_zone(publishable.effective_time_zone).to_date,
+      format: :broadcast_published
+    )
+
+    get "/published/#{child.id}/#{publishable.slug}"
+
+    assert_response :success
+    assert_includes response.body, published_on
+    assert_includes response.body, "fp-heading--4xl"
+    assert_select "a[href=?]", recording_studio_notifications.settings_path
+    assert_includes response.body, "Change what you get"
+    assert_includes response.body, "text-[var(--surface-muted-content-color)]"
+  end
+
   test "a host layout replaces the public page layout" do
     recording = create_broadcast(actor: @admin, subject: "October's notes", body: "The public note.")
     perform_enqueued_jobs { RecordingStudioBroadcasts.publish_now(recording, actor: @admin) }

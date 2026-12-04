@@ -223,6 +223,18 @@ class RecordingStudioBroadcastsTest < Minitest::Test
     refute_includes controller, "recording_studio/default_layout"
   end
 
+  def test_public_page_uses_publish_at_and_the_notifications_settings_route
+    view = File.read(
+      File.expand_path("../app/views/recording_studio_broadcasts/publications/show.html.erb", __dir__)
+    )
+
+    assert_includes view, "publish_at"
+    assert_includes view, "I18n.l"
+    assert_includes view, "recording_studio_notifications.settings_path"
+    refute_includes view, "/notifications/settings"
+    assert_includes view, 'size: :"4xl"'
+  end
+
   def test_dummy_app_uses_recording_studio_default_layout
     application_controller_path = File.expand_path("dummy/app/controllers/application_controller.rb", __dir__)
     controller_source = File.read(application_controller_path)

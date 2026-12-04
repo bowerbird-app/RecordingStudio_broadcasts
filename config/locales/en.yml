@@ -1,5 +1,10 @@
 en:
+  date:
+    formats:
+      broadcast_published: "%-d %B %Y"
   recording_studio_broadcasts:
+    publications:
+      settings: Change what you get
     notices:
       label: Product update
       description: News on the channels you already use.

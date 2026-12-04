@@ -3,15 +3,34 @@
 <% content_for :head do %>
   <meta name="robots" content="noindex">
 <% end %>
-<%= render FlatPack::Card::Component.new(border: :default) do |card| %>
-  <% card.title(text: @broadcast.subject.to_s, level: :h1) %>
-  <% card.body do %>
-    <%= render FlatPack::Stack::Component.new(gap: :md) do %>
-      <% @broadcast.body.to_s.split(/\n{2,}/).each do |paragraph| %>
-        <% text = paragraph.strip.gsub(/\s*\n\s*/, " ") %>
-        <% next if text.empty? %>
-        <%= render FlatPack::Text::Component.new(text: text, size: :lg) %>
+<% published_on = @publishable.publish_at %>
+<% published_date = if published_on
+     I18n.l(published_on.in_time_zone(@publishable.effective_time_zone).to_date, format: :broadcast_published)
+   end %>
+<%= render FlatPack::Stack::Component.new(gap: :md) do %>
+  <%= render FlatPack::Card::Component.new(border: :default) do |card| %>
+    <% card.body do %>
+      <%= render FlatPack::Stack::Component.new(gap: :md) do %>
+        <%= render FlatPack::Heading::Component.new(text: @broadcast.subject.to_s, level: :h1, size: :"4xl") %>
+        <% if published_date %>
+          <%= render FlatPack::Text::Component.new(text: published_date, size: :sm, style: :muted) %>
+        <% end %>
+        <%= render FlatPack::Stack::Component.new(gap: :md) do %>
+          <% @broadcast.body.to_s.split(/\n{2,}/).each do |paragraph| %>
+            <% text = paragraph.strip.gsub(/\s*\n\s*/, " ") %>
+            <% next if text.empty? %>
+            <%= render FlatPack::Text::Component.new(text: text, size: :lg) %>
+          <% end %>
+        <% end %>
       <% end %>
     <% end %>
+  <% end %>
+  <%= render FlatPack::Link::Component.new(href: recording_studio_notifications.settings_path) do %>
+    <%= render FlatPack::Text::Component.new(
+          text: t("recording_studio_broadcasts.publications.settings"),
+          size: :sm,
+          style: :muted,
+          as: :span
+        ) %>
   <% end %>
 <% end %>
