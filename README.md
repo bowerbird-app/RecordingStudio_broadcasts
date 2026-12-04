@@ -8,22 +8,22 @@ Each broadcast is a Recording under the admin root, so edits and status changes 
 
 ## Install
 
-These gems are not on RubyGems. Broadcasts 0.9.0 needs Recording Studio 7.8, Notifications 0.23.0, the email channel 0.8.0, and Publishable 1.5.0. Pin them from GitHub in the host `Gemfile`:
+These gems are not on RubyGems. Broadcasts 0.10.0 needs Recording Studio 7.8, Notifications 0.25.0, the email channel 0.8.0, and Publishable 1.5.0. Pin them from GitHub in the host `Gemfile`:
 
 ```ruby
 gem "recording_studio", "~> 7.8", github: "bowerbird-app/RecordingStudio", tag: "v7.8.0"
 gem "recording_studio_accessible", "~> 0.58", github: "bowerbird-app/RecordingStudio_accessible", tag: "v0.58.0"
 gem "recording_studio_admin", "~> 2.20", github: "bowerbird-app/RecordingStudio_admin", tag: "v2.20.0"
-gem "recording_studio_notifications", "~> 0.23", github: "bowerbird-app/RecordingStudio_notifications", tag: "v0.23.0"
+gem "recording_studio_notifications", "~> 0.25", github: "bowerbird-app/RecordingStudio_notifications", tag: "v0.25.0"
 gem "recording_studio_notifications_email", "~> 0.8", github: "bowerbird-app/RecordingStudio_notifications_email", tag: "v0.8.0"
 gem "recording_studio_attachable", "~> 0.34", github: "bowerbird-app/RecordingStudio_attachable", tag: "v0.34.0"
 gem "recording_studio_publishable", "~> 1.5", github: "bowerbird-app/RecordingStudio_publishable", tag: "v1.5.0"
-gem "recording_studio_broadcasts", "~> 0.9", github: "bowerbird-app/RecordingStudio_broadcasts", tag: "v0.9.0"
+gem "recording_studio_broadcasts", "~> 0.10", github: "bowerbird-app/RecordingStudio_broadcasts", tag: "v0.10.0"
 ```
 
 Create roots with `RecordingStudio.create_root_recording!(recordable, actor:)`. `root_recording_for` only finds one. The events table needs `root_recording_id` (`bin/rails generate recording_studio:migrations`). Admin 2.16 uses `access_recording_resolver`. Kept recordings are `Recording.kept`.
 
-Install Admin, Notifications, the email channel, and Publishable first, following their READMEs. Publishable's recordable includes Attachable, so install that gem too. Notifications 0.23 stores the subject and body as translation params. Copy its migrations and migrate before you send.
+Install Admin, Notifications, the email channel, and Publishable first, following their READMEs. Publishable's recordable includes Attachable, so install that gem too. Notifications 0.25 keeps the subject and body as translation params. The product-update type defines those keys when it registers. Copy the Notifications migrations and migrate before you send. Notifications 0.25 adds no migration of its own.
 
 ```bash
 bin/rails recording_studio_notifications:install:migrations
@@ -118,7 +118,7 @@ Launch copies the ready audience into a recipients table, then enqueues `Deliver
 
 One idempotency key per broadcast, `broadcast/<recording id>`, means a retry does not notify the same person again. Someone who turns product updates off on every channel after launch is skipped and counted. A suppressed email address skips email only. Another channel that is still on can still deliver, and that person counts as sent. Cancel marks people who are still waiting as skipped, and later chunks leave them out. A chunk already loaded, up to 1,000 people, can still be notified. The detail page counts Waiting, Sending, Sent, Skipped, and Failed from the snapshot rows. A person is sent when any channel delivers, failed when every channel fails, and skipped as suppressed only when every finished channel was a suppression. A test send is one synchronous notification, with its own idempotency key. The unsubscribe link and `List-Unsubscribe` headers come from the email channel.
 
-The notice stores `title_key`, `body_key`, and `params`. The subject is the `title` param. The inbox and other short channels use `recording_studio_broadcasts.notices.short`, which is the published path. Email uses a delivery payload for `recording_studio_broadcasts.notices.email_body`, which is the full message plus an absolute "View online" link when the app has a URL host. The notification `url` stays a relative path so it passes the Notifications URL check. A subject or body that contains `%{...}` is inserted once. It is not interpolated again. HTML in that text is escaped in the email.
+The product-update registration owns the title, the short body, and the trigger. `notify` and `notify_fan_out` pass `params` only. Those params are `title`, `body`, `url`, and `online_url`, the same names as the placeholders in `config/locales/en.yml`. The row copies the registered keys at send time. The subject is the `title` param. The inbox and other short channels use `recording_studio_broadcasts.notices.short`, which is the published path. Email uses a delivery payload for `recording_studio_broadcasts.notices.email_body`, which is the full message plus an absolute "View online" link when the app has a URL host. The notification `url` stays a relative path so it passes the Notifications URL check. A subject or body that contains `%{...}` is inserted once. It is not interpolated again. HTML in that text is escaped in the email.
 
 Sending finishes by marking the broadcast sent. The delivery jobs have no current actor, so that write uses the actor stored on the send. The Sent page no longer offers Cancel.
 

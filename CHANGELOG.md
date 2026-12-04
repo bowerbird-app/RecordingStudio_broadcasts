@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.10.0]
+
+### Changed
+
+- Requires Notifications `>= 0.25.0`, `< 1.0`. Notifications Email stays `>= 0.8.0`, `< 1.0`. That gem already allows Notifications below 1.0, and 0.25.0 does not change the channel adapter contract.
+- Development and dummy pins move Notifications to `~> 0.25` (`v0.25.0`). The email pin stays `v0.8.0`.
+- Product updates register `title_key`, `body_key`, `trigger_key`, `params`, and `sample_params`. The params are `title`, `body`, `url`, and `online_url`. `notify` and `notify_fan_out` no longer pass `title_key` or `body_key`. The row copies those keys from the type.
+- The short body key is always `recording_studio_broadcasts.notices.short`. A send with no public page still stores that key, so the inbox line is "View online:" with an empty path. Email still omits the link when there is no path.
+- The English trigger is "Sent when an admin sends a broadcast."
+
+### Upgrade notes
+
+- Pin Notifications to tag `v0.25.0`. Keep Notifications Email on `v0.8.0` unless a host already moved past it.
+- Drain queued notify and fan-out jobs before deploying. A queued job that still includes `title_key` raises. A job that is already in flight sends the newly registered copy.
+- There is no Broadcasts migration and no new Notifications migration. The audience, the recipient scope `recording_studio_broadcasts.snapshot`, channel choice, and the idempotency key `broadcast/<recording id>` stay as they are.
+- Compare [v0.9.0...v0.10.0](https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.9.0...v0.10.0).
+
 ## [0.9.0]
 
 ### Changed
@@ -200,7 +217,9 @@
 - `launch`, `schedule`, `cancel`, and `test_send` commands. Sending snapshots the audience into `recording_studio_broadcast_recipients` and delivers in batches through `recording_studio_notifications` email. Unsubscribe links and `List-Unsubscribe` headers come from `recording_studio_notifications_email` 0.3.15.
 - Install generator for the initializer and the admin section key, and a migrations generator.
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.6.0...v0.7.0

@@ -62,7 +62,7 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
       recipient: @bob, idempotency_key: Delivery.idempotency_key(@recording)
     )
     assert_equal RecordingStudioBroadcasts::NOTICE_TITLE_KEY, notice.title_key
-    assert_nil notice.body_key
+    assert_equal RecordingStudioBroadcasts::NOTICE_SHORT_KEY, notice.body_key
     assert_nil notice.url
     assert_equal "What's new in October", notice.title
     assert_equal "We shipped broadcasts.", notice.params["body"]
@@ -232,7 +232,7 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
     mail = ActionMailer::Base.deliveries.last
     assert_equal subject_line, mail.subject
     assert_equal subject_line, notification.title
-    assert_nil notification.body_key
+    assert_equal RecordingStudioBroadcasts::NOTICE_SHORT_KEY, notification.body_key
     assert_equal subject_line, notification.params["title"]
     assert_equal body, notification.params["body"]
     assert_includes mail.text_part.decoded, body
@@ -257,6 +257,9 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
     )
     assert_equal "News on the channels you already use.", RecordingStudioNotifications::Translation.translate(
       RecordingStudioBroadcasts::NOTICE_DESCRIPTION_KEY
+    )
+    assert_equal "Sent when an admin sends a broadcast.", RecordingStudioNotifications::Translation.translate(
+      RecordingStudioBroadcasts::NOTICE_TRIGGER_KEY
     )
   end
 
