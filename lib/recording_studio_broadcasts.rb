@@ -20,6 +20,7 @@ module RecordingStudioBroadcasts
   NOTICE_TITLE_KEY = "recording_studio_broadcasts.notices.title"
   NOTICE_SHORT_KEY = "recording_studio_broadcasts.notices.short"
   NOTICE_EMAIL_BODY_KEY = "recording_studio_broadcasts.notices.email_body"
+  NOTICE_TRIGGER_KEY = "recording_studio_broadcasts.notices.trigger"
   AFTER_SERVICE_LATCH = :recording_studio_broadcasts_publishable_after_service
   LIFECYCLE_LISTENERS = {
     published: ->(event) { Campaign.deliver_published(event.payload) },

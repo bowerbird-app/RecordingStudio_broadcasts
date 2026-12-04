@@ -5,6 +5,18 @@ module RecordingStudioBroadcasts
   # supplies the copy, the published link, and the email body.
   module Notice
     MAIL_TEMPLATE = "recording_studio_broadcasts/broadcast_mailer/notification"
+    REGISTERED_COPY = {
+      title_key: NOTICE_TITLE_KEY,
+      body_key: NOTICE_SHORT_KEY,
+      trigger_key: NOTICE_TRIGGER_KEY,
+      params: %i[title body url online_url].freeze,
+      sample_params: {
+        title: "What's new this month",
+        body: "Search is faster, and the inbox is quieter.",
+        url: "/published/example/whats-new",
+        online_url: "https://example.com/published/example/whats-new"
+      }.freeze
+    }.freeze
 
     module_function
 
@@ -22,9 +34,12 @@ module RecordingStudioBroadcasts
     def attributes(broadcast, recording)
       path = published_path(recording)
       {
-        title_key: NOTICE_TITLE_KEY,
-        body_key: path.present? ? NOTICE_SHORT_KEY : nil,
-        params: { title: broadcast.subject, body: broadcast.body.to_s, url: path.to_s },
+        params: {
+          title: broadcast.subject,
+          body: broadcast.body.to_s,
+          url: path.to_s,
+          online_url: absolute_url(path).to_s
+        },
         url: path
       }
     end
@@ -45,6 +60,7 @@ module RecordingStudioBroadcasts
       {
         label_key: NOTICE_LABEL_KEY,
         description_key: NOTICE_DESCRIPTION_KEY,
+        **REGISTERED_COPY,
         default_channels: defaults,
         available_channels: available,
         required_channels: [],

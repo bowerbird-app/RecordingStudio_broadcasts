@@ -4,7 +4,7 @@ require "test_helper"
 
 class RecordingStudioBroadcastsTest < Minitest::Test
   def test_version_matches_release
-    assert_equal "0.9.0", ::RecordingStudioBroadcasts::VERSION
+    assert_equal "0.10.0", ::RecordingStudioBroadcasts::VERSION
   end
 
   def test_engine_exists
@@ -17,7 +17,7 @@ class RecordingStudioBroadcastsTest < Minitest::Test
     assert_includes gemspec, 'spec.add_dependency "recording_studio", ">= 7.1", "< 8.0"'
     assert_includes gemspec, 'spec.add_dependency "recording_studio_accessible", ">= 0.44.0", "< 1.0"'
     assert_includes gemspec, 'spec.add_dependency "recording_studio_admin", ">= 2.16.0", "< 3.0"'
-    assert_includes gemspec, 'spec.add_dependency "recording_studio_notifications", ">= 0.23.0", "< 1.0"'
+    assert_includes gemspec, 'spec.add_dependency "recording_studio_notifications", ">= 0.25.0", "< 1.0"'
     assert_includes gemspec, 'spec.add_dependency "recording_studio_notifications_email", ">= 0.8.0", "< 1.0"'
     assert_includes gemspec, 'spec.add_dependency "recording_studio_publishable", ">= 1.0.0"'
     refute_includes gemspec, 'recording_studio_publishable", ">= 1.0.0", "<'
@@ -69,11 +69,12 @@ class RecordingStudioBroadcastsTest < Minitest::Test
     readme = File.read(File.expand_path("../README.md", __dir__))
 
     assert_includes readme, github_gem_pin(
-      "recording_studio_broadcasts", "~> 0.9", "RecordingStudio_broadcasts", "v0.9.0"
+      "recording_studio_broadcasts", "~> 0.10", "RecordingStudio_broadcasts", "v0.10.0"
     )
     assert_includes readme, github_gem_pin(
       "recording_studio_publishable", "~> 1.5", "RecordingStudio_publishable", "v1.5.0"
     )
+    refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.9.0"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.8.0"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.7.1"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.7.0"'
@@ -99,7 +100,7 @@ class RecordingStudioBroadcastsTest < Minitest::Test
       github_gem_pin("recording_studio_icons", "~> 0.5", "RecordingStudio_icons", "v0.5.0", require_gem: false),
       github_gem_pin("recording_studio_logs", "~> 0.9", "RecordingStudio_logs", "v0.9.0"),
       github_gem_pin("recording_studio_metrics", "~> 0.10", "RecordingStudio_metrics", "v0.10.0"),
-      github_gem_pin("recording_studio_notifications", "~> 0.23", "RecordingStudio_notifications", "v0.23.0"),
+      github_gem_pin("recording_studio_notifications", "~> 0.25", "RecordingStudio_notifications", "v0.25.0"),
       github_gem_pin("recording_studio_publishable", "~> 1.5", "RecordingStudio_publishable", "v1.5.0")
     ]
     root = File.read(File.expand_path("../Gemfile", __dir__))

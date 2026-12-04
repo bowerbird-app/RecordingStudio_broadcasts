@@ -10,6 +10,7 @@ en:
       description: News on the channels you already use.
       title: "%{title}"
       short: "View online: %{url}"
+      trigger: "Sent when an admin sends a broadcast."
       email_body: |-
         %{body}
 
