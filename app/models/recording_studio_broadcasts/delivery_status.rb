@@ -3,9 +3,8 @@
 module RecordingStudioBroadcasts
   # Fan-out does not write broadcast recipient rows. This records the snapshot
   # status the admin detail page counts, from each inserted notification and
-  # from the email delivery that follows.
+  # from the channel delivery that follows.
   module DeliveryStatus
-    SUPPRESSED_MESSAGE = "email recipient is suppressed"
     TERMINAL = %w[sent skipped failed].freeze
 
     module_function
@@ -19,18 +18,16 @@ module RecordingStudioBroadcasts
     end
 
     def record_delivery(event)
-      return unless event.payload[:channel].to_s == "email"
-
       notification = notification_for(event)
       row = row_for(notification)
-      return if row.nil?
+      return if row.nil? || row.skip_reason == "cancelled"
 
-      apply_event!(row, notification, event.payload[:exception_object])
+      row.update!(DeliveryOutcome.for(notification, event).merge(notification_id: notification.id))
       finish_later(row)
     end
 
     def record_person(row, notification)
-      return if row.nil? || terminal?(row)
+      return if row.nil? || row.skip_reason == "cancelled" || terminal?(row)
       return apply_outcome!(row, notification) if notification
       return unless row.status == "pending"
 
@@ -80,60 +77,14 @@ module RecordingStudioBroadcasts
     end
 
     def apply_outcome!(row, notification)
-      return if terminal?(row)
-
-      email = notification.deliveries.find { |delivery| delivery.channel == "email" }
-      row.update!(outcome_for(email).merge(notification_id: notification.id))
-    end
-
-    def apply_event!(row, notification, error)
-      return if terminal?(row)
-
-      row.update!(event_outcome(error).merge(notification_id: notification.id))
-    end
-
-    def outcome_for(email)
-      return in_flight if email.nil? || email.pending? || email.processing?
-      return sent if email.delivered?
-      return suppressed if email.error_message == SUPPRESSED_MESSAGE
-
-      failed
-    end
-
-    def event_outcome(error)
-      return sent if error.nil?
-      return suppressed if suppressed_error?(error)
-
-      failed
+      row.update!(DeliveryOutcome.for(notification).merge(notification_id: notification.id))
     end
 
     def terminal?(row)
-      row.skip_reason == "cancelled" || TERMINAL.include?(row.status)
-    end
-
-    def suppressed_error?(error)
-      error.is_a?(RecordingStudioNotificationsEmail::SuppressedRecipientError) ||
-        error.message == SUPPRESSED_MESSAGE
-    end
-
-    def in_flight
-      { status: "sending", claimed_at: Time.current, skip_reason: nil }
-    end
-
-    def sent
-      { status: "sent", skip_reason: nil }
-    end
-
-    def failed
-      { status: "failed", skip_reason: nil }
-    end
-
-    def suppressed
-      { status: "skipped", skip_reason: "suppressed" }
+      TERMINAL.include?(row.status)
     end
     private_class_method :record_person, :rows_for, :notifications_for, :notification_scope,
                          :notification_for, :row_for, :broadcast_id, :finish_later,
-                         :apply_outcome!, :apply_event!, :outcome_for, :event_outcome,
-                         :terminal?, :suppressed_error?, :in_flight, :sent, :failed, :suppressed
+                         :apply_outcome!, :terminal?
   end
 end

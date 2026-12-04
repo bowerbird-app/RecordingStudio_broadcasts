@@ -1,12 +1,14 @@
 # Recording Studio Broadcasts
 
-`recording_studio_broadcasts` adds a **Broadcasts** section to Recording Studio Admin. An admin writes a product update, picks who gets it with filters the host app defines, sees how many people it will reach, and sends it by email now or at a set time.
+`recording_studio_broadcasts` adds a **Broadcasts** section to Recording Studio Admin. An admin writes a product update, picks who gets it with filters the host app defines, sees how many people it will reach, and sends it now or at a set time.
 
-Each broadcast is a Recording under the admin root, so edits and status changes keep Recording Studio history. Sending goes through `recording_studio_notifications` and its email channel, so notification preferences, idempotency, and address suppressions apply to every message.
+Each person gets that update on the channels they already use in Recording Studio Notifications. Email includes the full message and a link to read it online. Shorter channels, such as the in-app inbox, show the subject and that link. The link opens the published page for the broadcast. A draft, a scheduled send, or an unpublished broadcast has no public page.
+
+Each broadcast is a Recording under the admin root, so edits and status changes keep Recording Studio history. Sending goes through `recording_studio_notifications`. Channel defaults, each person's preferences, idempotency, and address suppressions apply to every notice.
 
 ## Install
 
-These gems are not on RubyGems. Broadcasts 0.8.0 needs Recording Studio 7.8, Notifications 0.23.0, the email channel 0.8.0, and Publishable 1.5.0. Pin them from GitHub in the host `Gemfile`:
+These gems are not on RubyGems. Broadcasts 0.9.0 needs Recording Studio 7.8, Notifications 0.23.0, the email channel 0.8.0, and Publishable 1.5.0. Pin them from GitHub in the host `Gemfile`:
 
 ```ruby
 gem "recording_studio", "~> 7.8", github: "bowerbird-app/RecordingStudio", tag: "v7.8.0"
@@ -16,7 +18,7 @@ gem "recording_studio_notifications", "~> 0.23", github: "bowerbird-app/Recordin
 gem "recording_studio_notifications_email", "~> 0.8", github: "bowerbird-app/RecordingStudio_notifications_email", tag: "v0.8.0"
 gem "recording_studio_attachable", "~> 0.34", github: "bowerbird-app/RecordingStudio_attachable", tag: "v0.34.0"
 gem "recording_studio_publishable", "~> 1.5", github: "bowerbird-app/RecordingStudio_publishable", tag: "v1.5.0"
-gem "recording_studio_broadcasts", "~> 0.8", github: "bowerbird-app/RecordingStudio_broadcasts", tag: "v0.8.0"
+gem "recording_studio_broadcasts", "~> 0.9", github: "bowerbird-app/RecordingStudio_broadcasts", tag: "v0.9.0"
 ```
 
 Create roots with `RecordingStudio.create_root_recording!(recordable, actor:)`. `root_recording_for` only finds one. The events table needs `root_recording_id` (`bin/rails generate recording_studio:migrations`). Admin 2.16 uses `access_recording_resolver`. Kept recordings are `Recording.kept`.
@@ -90,11 +92,13 @@ Each filter gets the current scope and the admin's value and returns a narrower 
 
 ## Send
 
-The Broadcasts screen lists every broadcast. The detail page shows who gets it (Matching, Ready, Left out), the filters, and how sending is going. View access can open both. Sending, scheduling, cancelling, editing, test sends, and deleting need admin access. Only a draft can be deleted. A sent or cancelled broadcast stays as a record.
+The Broadcasts screen lists every broadcast. The detail page shows who gets it (Matching, Ready, Left out), the filters, and how sending is going. Ready means at least one of that person's channels would deliver. A missing email address does not leave someone out when another channel, such as the inbox, is on. Turning every channel off for product updates leaves them out. View access can open both pages. Sending, scheduling, cancelling, editing, test sends, and deleting need admin access. Only a draft can be deleted. A sent or cancelled broadcast stays as a record.
+
+The composer warns that a published broadcast is public. The subject and message are the public page. The admin title stays on the admin screens.
 
 Once `sent_at` is set, the broadcast is locked. Opening edit redirects to the broadcasts list with an alert. Edit and Delete on the admin resource are hidden and refused. Publishable cannot update that broadcast or run publish, schedule, unpublish, or draft, including SEO and social fields. That refusal is a Recording Studio `around_service` hook on Publishable's Update and Transition services. Publishable's pages, JSON responses, and API return the same refusal. Other services are left alone. Cancel and completing a send still work: those writes are marked as Broadcasts' own Publishable write for that recording. A draft or a scheduled broadcast can still be edited. Direct `update!` or `update_columns`, revising the publishable child, and trash bypass this lock.
 
-Each admin gets one test email per broadcast. The test uses a fixed idempotency key, so asking again sends nothing and the page says so.
+Each admin gets one test per broadcast, on the channels they use. The test uses a fixed idempotency key, so asking again sends nothing and the page says so. A draft has no published page yet, so that test has no online link.
 
 The same commands are available in Ruby:
 
@@ -110,9 +114,13 @@ RecordingStudioBroadcasts.cancel(recording, actor: user)
 
 `schedule` stores the send time as Publishable's `publish_at`. Publishable enqueues `WindowTransitionJob` for that time, and the published event sends the broadcast. A publish time that is already due sends immediately. Unpublishing before that time returns the broadcast to draft and sends nothing. `sent_at` is set when sending starts, so a second publish, a reschedule, or a job from an older clock cannot send twice.
 
-Launch copies the ready audience into a recipients table, then enqueues `RecordingStudioNotifications.notify_fan_out` for that snapshot. Notifications writes the rows in chunks of 1,000. One idempotency key per broadcast, `broadcast/<recording id>`, means a retry does not email the same person again. Someone who turns product updates off after launch is skipped and counted. A suppressed address is skipped when the email channel refuses it, and counted. Cancel marks people who are still waiting as skipped, and later chunks leave them out. A chunk already loaded, up to 1,000 people, can still be emailed. The detail page counts Waiting, Sending, Sent, Skipped, and Failed from the snapshot rows. A test send is one synchronous notification, with its own idempotency key. The unsubscribe link and `List-Unsubscribe` headers come from the email channel.
+Launch copies the ready audience into a recipients table, then enqueues `DeliverBroadcastJob`. That job calls `RecordingStudioNotifications.notify_fan_out` for the snapshot. Notifications writes the rows in chunks of 1,000 and picks the channels from the product-update defaults plus each person's preferences. The defaults are email and the in-app inbox, and any other channel plugin that is registered when the type is prepared. Broadcasts does not choose channels on the call, and it does not add a way to force email.
 
-`notify_fan_out` and the test send pass `title_key`, `body_key`, and `params`. The subject and body are the `title` and `body` params. Notifications stores those params and renders `recording_studio_broadcasts.notices.title` and `.body` in the recipient's locale when the email is built. A subject or body that contains `%{...}` is inserted once. It is not interpolated again. HTML in that text is escaped in the email.
+One idempotency key per broadcast, `broadcast/<recording id>`, means a retry does not notify the same person again. Someone who turns product updates off on every channel after launch is skipped and counted. A suppressed email address skips email only. Another channel that is still on can still deliver, and that person counts as sent. Cancel marks people who are still waiting as skipped, and later chunks leave them out. A chunk already loaded, up to 1,000 people, can still be notified. The detail page counts Waiting, Sending, Sent, Skipped, and Failed from the snapshot rows. A person is sent when any channel delivers, failed when every channel fails, and skipped as suppressed only when every finished channel was a suppression. A test send is one synchronous notification, with its own idempotency key. The unsubscribe link and `List-Unsubscribe` headers come from the email channel.
+
+The notice stores `title_key`, `body_key`, and `params`. The subject is the `title` param. The inbox and other short channels use `recording_studio_broadcasts.notices.short`, which is the published path. Email uses a delivery payload for `recording_studio_broadcasts.notices.email_body`, which is the full message plus an absolute "View online" link when the app has a URL host. The notification `url` stays a relative path so it passes the Notifications URL check. A subject or body that contains `%{...}` is inserted once. It is not interpolated again. HTML in that text is escaped in the email.
+
+Sending finishes by marking the broadcast sent. The delivery jobs have no current actor, so that write uses the actor stored on the send. The Sent page no longer offers Cancel.
 
 ## Development
 

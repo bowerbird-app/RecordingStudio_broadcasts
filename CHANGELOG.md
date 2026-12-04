@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.9.0]
+
+### Changed
+
+- A broadcast goes out on the channels each person already uses. Product updates default to email and the in-app inbox. Channel plugins that are registered when the type is prepared are available too, and stay off until that person turns them on. Broadcasts no longer passes `channels: [:email]` or `inbox: false`.
+- A published broadcast has a public page with the subject and message. Every notice links to it. Email includes the full message and a "View online" link. Shorter channels show the subject and the link. Drafts, scheduled sends, and unpublished broadcasts have no public page.
+- The composer says a published broadcast is public.
+- A finished send moves to Sent. Completing it uses the actor who started the send, because the delivery job has no current actor.
+
+### Upgrade notes
+
+- There is no Broadcasts migration. The idempotency key stays `broadcast/<recording id>`.
+- People who only turned email off will now also get the inbox, unless they turn that off too. Someone who turned every channel off still gets nothing.
+- A host that assumed every recipient got email, and only email, should re-read the audience counts. Ready now means at least one channel would deliver.
+- Compare [v0.8.0...v0.9.0](https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.8.0...v0.9.0).
+
 ## [0.7.1]
 
 ### Security

@@ -51,7 +51,11 @@ module RecordingStudioBroadcasts
       current = recording.reload
       return unless current.recordable.status == "sending" && finished?(current)
 
-      Campaign.complete!(current, actor:)
+      Campaign.complete!(current, actor: actor || sender_for(current))
+    end
+
+    def notice_attributes(broadcast, recording)
+      Notice.attributes(broadcast, recording)
     end
 
     def register_scope
@@ -66,21 +70,19 @@ module RecordingStudioBroadcasts
       end
     end
 
-    def notice_attributes(broadcast)
-      {
-        title_key: NOTICE_TITLE_KEY,
-        body_key: NOTICE_BODY_KEY,
-        params: { title: broadcast.subject, body: broadcast.body }
-      }
-    end
-
     def notify(recording, recipient, idempotency_key)
       RecordingStudioNotifications.notify(
         notification_type: NOTIFICATION_TYPE, recipient:, idempotency_key:,
-        **notice_attributes(recording.recordable),
-        channels: [:email], inbox: false, deliver_later: false
+        **notice_attributes(recording.recordable, recording),
+        deliver_later: false
       )
     end
-    private_class_method :register_scope, :subscribe_deliveries, :notify
+
+    # The delivery job has no current actor. The send already stored one on the
+    # latest update, and that is who may complete the broadcast.
+    def sender_for(recording)
+      recording.events(actions: "updated", limit: 1).first&.actor
+    end
+    private_class_method :register_scope, :subscribe_deliveries, :notify, :sender_for
   end
 end

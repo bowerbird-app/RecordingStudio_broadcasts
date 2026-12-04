@@ -1,0 +1,6 @@
+<%= @event.title %>
+
+<%= @event.body %>
+<% if @unsubscribe_url.present? %>
+Unsubscribe: <%= @unsubscribe_url %>
+<% end %>

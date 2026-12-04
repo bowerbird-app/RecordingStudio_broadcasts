@@ -31,13 +31,39 @@ module RecordingStudioBroadcasts
     end
 
     def eligible?(recipient)
-      addresses = addresses_for(recipient)
-      return false if addresses.blank?
-      return false unless RecordingStudioNotifications::Preference.enabled_for?(
-        recipient:, notification_type: NOTIFICATION_TYPE, channel: :email, default: true
-      )
+      type = RecordingStudioNotifications.notification_types.fetch(NOTIFICATION_TYPE)
+      channels = (Array(type.default_channels) + type.optional_channels + type.required_channels).uniq
+      channels.any? { |channel| channel_open?(recipient, type, channel) }
+    end
 
-      !undeliverable?(addresses)
+    def channel_open?(recipient, type, channel)
+      return true if type.required_channels.include?(channel) && ready_for_channel?(recipient, channel)
+      return false unless preference_on?(recipient, type, channel)
+
+      ready_for_channel?(recipient, channel)
+    end
+
+    def preference_on?(recipient, type, channel)
+      RecordingStudioNotifications::Preference.enabled_for?(
+        recipient:, notification_type: NOTIFICATION_TYPE, channel:,
+        default: Array(type.default_channels).include?(channel)
+      )
+    end
+
+    def ready_for_channel?(recipient, channel)
+      return email_ready?(recipient) if channel == :email
+
+      adapter = RecordingStudioNotifications.channels.fetch(channel)
+      return true unless adapter.respond_to?(:available_for?)
+
+      adapter.available_for?(recipient:, notification: nil, delivery: nil)
+    rescue KeyError
+      false
+    end
+
+    def email_ready?(recipient)
+      addresses = addresses_for(recipient)
+      addresses.present? && !undeliverable?(addresses)
     end
 
     # Missing/invalid lookup is no address so preview and snapshot match (send never sees them).
@@ -70,6 +96,7 @@ module RecordingStudioBroadcasts
       RecordingStudioBroadcasts.configuration.recipients
     end
 
-    private_class_method :addresses_for, :undeliverable?, :row_for, :recipients
+    private_class_method :channel_open?, :preference_on?, :ready_for_channel?, :email_ready?,
+                         :addresses_for, :undeliverable?, :row_for, :recipients
   end
 end

@@ -1,5 +1,9 @@
 <%= form_with url: url, method: method do %>
   <%= render FlatPack::Grid::Component.new(cols: 1, gap: :md) do %>
+    <%= render FlatPack::Alert::Component.new(
+      description: "Once this goes out, anyone with the link can read it. Leave out anything private.",
+      style: :warning
+    ) %>
     <%= render FlatPack::TextInput::Component.new(
       name: "broadcast[title]",
       label: "Title",

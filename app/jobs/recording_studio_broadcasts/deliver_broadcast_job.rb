@@ -17,8 +17,8 @@ module RecordingStudioBroadcasts
       {
         recipient_scope: Delivery::SCOPE, idempotency_key: Delivery.idempotency_key(recording),
         notification_type: NOTIFICATION_TYPE,
-        **Delivery.notice_attributes(recording.recordable),
-        actor:, recording:, channels: [:email], inbox: false
+        **Delivery.notice_attributes(recording.recordable, recording),
+        actor:, recording:
       }
     end
   end

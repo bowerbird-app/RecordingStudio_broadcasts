@@ -22,13 +22,14 @@ class BroadcastsAdminTest < ActionDispatch::IntegrationTest
     get "/admin/screens/broadcasts"
 
     assert_response :success
-    assert_includes response.body, "Product updates sent by email"
+    assert_includes response.body, "Updates on the channels people already use"
     assert_includes response.body, "New broadcast"
     assert_includes response.body, "@hotwired/turbo-rails"
     assert_includes response.body, "controllers/recording_studio_admin/screen_filters_controller"
 
     get "/admin/broadcasts/new"
     assert_response :success
+    assert_includes response.body, "Once this goes out, anyone with the link can read it. Leave out anything private."
     assert_select "title", text: /New broadcast/
     assert_select "h1", count: 1
     assert_select "textarea[name='broadcast[body]']" do |nodes|
@@ -63,6 +64,10 @@ class BroadcastsAdminTest < ActionDispatch::IntegrationTest
     assert_select "dd", text: "3"
     assert_select "dt", text: "Left out"
     assert_select "dd", text: "0"
+
+    get "/admin/broadcasts/#{recording.id}/edit"
+    assert_response :success
+    assert_includes response.body, "Once this goes out, anyone with the link can read it. Leave out anything private."
 
     assert_emails 1 do
       post "/admin/broadcasts/#{recording.id}/test_send"
@@ -169,7 +174,10 @@ class BroadcastsAdminTest < ActionDispatch::IntegrationTest
 
     assert_select "span[class*='badge-radius']", text: "Sent", count: 1
     assert_includes response.body, "Sent at"
+    assert_includes response.body, "What&#39;s new in October"
+    refute_includes response.body, "What&amp;#39;s new in October"
     refute_includes response.body, "Sends at"
+    refute_includes response.body, "Cancel this broadcast?"
     assert_includes response.body, I18n.l(sent.reload.recordable.sent_at.in_time_zone, format: :long)
   end
 
@@ -201,8 +209,27 @@ class BroadcastsAdminTest < ActionDispatch::IntegrationTest
                     "Scheduled"
   end
 
-  test "a sent broadcast's public page reveals no title or uuid" do
-    recording = create_broadcast(actor: @admin, title: "Secret launch title")
+  test "the public page shows a published message and hides everything else" do
+    recording = create_broadcast(
+      actor: @admin, title: "Secret launch title", subject: "October's notes",
+      body: "The public note.\n\nSecond paragraph."
+    )
+    draft = create_broadcast(actor: @admin, title: "Still a draft")
+    scheduled = create_broadcast(actor: @admin, title: "Later")
+    RecordingStudioBroadcasts.schedule(scheduled, at: 2.days.from_now, actor: @admin)
+    scheduled_child = scheduled.publishable_child_recording
+    scheduled_slug = scheduled.reload.current_publishable.slug
+
+    get "/published/#{draft.id}/draft"
+    assert_response :not_found
+
+    get "/published/#{scheduled_child.id}/#{scheduled_slug}"
+    assert_response :not_found
+
+    RecordingStudioBroadcasts.unpublish(scheduled, actor: @admin)
+    get "/published/#{scheduled_child.id}/#{scheduled_slug}"
+    assert_response :not_found
+
     perform_enqueued_jobs { RecordingStudioBroadcasts.publish_now(recording, actor: @admin) }
     publishable = recording.reload.current_publishable
     child = recording.publishable_child_recording
@@ -210,11 +237,18 @@ class BroadcastsAdminTest < ActionDispatch::IntegrationTest
     get "/published/#{child.id}/#{publishable.slug}"
 
     assert_response :success
+    assert_includes response.body, "October&#39;s notes"
+    refute_includes response.body, "October&amp;#39;s notes"
+    assert_includes response.body, "The public note."
+    assert_includes response.body, "Second paragraph."
+    assert_includes response.body, "data-theme=\"rounded\""
+    assert_includes response.body, "flat_pack"
     assert_includes response.body, '<meta name="robots" content="noindex">'
-    assert_equal "", response.body.sub("<meta name=\"robots\" content=\"noindex\">", "").strip
     refute_includes response.body, "Secret launch title"
-    refute_includes response.body, child.id
-    refute_includes response.body, recording.id
+    refute_includes response.body, "secret-launch-title"
+    assert_includes response.body, "october-s-notes"
+    refute_includes response.body, "admin@admin.com"
+    refute_includes response.body, "viewer@example.com"
   end
 
   test "the show page names who changed the send time in Publishable" do

@@ -1,0 +1,13 @@
+<%# The layout strips this, which drops html safety, then escapes it. Pass the raw subject. %>
+<% content_for :title, @broadcast.subject.to_s.html_safe %>
+<% content_for :page_width, "narrow" %>
+<% content_for :head do %>
+  <meta name="robots" content="noindex">
+<% end %>
+<%= render FlatPack::Stack::Component.new(gap: :md) do %>
+  <% @broadcast.body.to_s.split(/\n{2,}/).each do |paragraph| %>
+    <% text = paragraph.strip.gsub(/\s*\n\s*/, " ") %>
+    <% next if text.empty? %>
+    <%= render FlatPack::Text::Component.new(text: text, size: :lg) %>
+  <% end %>
+<% end %>

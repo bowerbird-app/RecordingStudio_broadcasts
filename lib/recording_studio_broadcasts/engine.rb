@@ -36,30 +36,23 @@ module RecordingStudioBroadcasts
       end
     end
 
+    # Channel plugins register in their own to_prepare. This one is appended after
+    # initializers so email, inbox, and those plugins are already on the list.
+    initializer "recording_studio_broadcasts.register_notice", after: :load_config_initializers do
+      config.to_prepare { RecordingStudioBroadcasts.register_notice! }
+    end
+
     config.to_prepare do
       RecordingStudioBroadcasts.install_publish_delivery!
       RecordingStudioBroadcasts::Delivery.install!
       # A sent broadcast stays published so the withdrawal handler does not see :unpublished.
-      # The public page is a blank template, so /published/:uuid/:slug reveals nothing.
       RecordingStudioPublishable.configuration.register_public_renderer(
         "RecordingStudioBroadcasts::Broadcast",
-        controller: "recording_studio_broadcasts/blank_publications",
-        action: :show,
-        layout: "recording_studio_broadcasts/blank"
+        controller: "recording_studio_broadcasts/publications",
+        action: :show
       )
 
       RecordingStudio.register_recordable_type("RecordingStudioBroadcasts::Broadcast")
-      RecordingStudioNotifications.register_notification_type(
-        RecordingStudioBroadcasts::NOTIFICATION_TYPE,
-        label_key: RecordingStudioBroadcasts::NOTICE_LABEL_KEY,
-        description_key: RecordingStudioBroadcasts::NOTICE_DESCRIPTION_KEY,
-        inbox: false,
-        default_channels: [:email],
-        available_channels: [:email],
-        required_channels: [],
-        required_cadence: :individual,
-        scope: :global
-      )
       RecordingStudioAdmin.register_section(RecordingStudioBroadcasts::BroadcastsSection)
       RecordingStudioAdmin.register_screen(RecordingStudioBroadcasts::BroadcastsScreen)
       RecordingStudioAdmin.register_resource(RecordingStudioBroadcasts::BroadcastsResource)

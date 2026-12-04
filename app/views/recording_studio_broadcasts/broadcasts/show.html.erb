@@ -61,7 +61,7 @@
         <% row.with_item do %>
           <%= render broadcast_action_button(
                 "Cancel", cancel_broadcast_path(@recording),
-                confirm: "Cancel this broadcast? People not yet emailed will not get it."
+                confirm: "Cancel this broadcast? People still waiting will not get it."
               ) %>
         <% end %>
       <% end %>

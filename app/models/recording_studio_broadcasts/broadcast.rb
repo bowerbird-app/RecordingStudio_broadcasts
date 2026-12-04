@@ -10,8 +10,13 @@ module RecordingStudioBroadcasts
                                 allowed_parent_types: [RecordingStudioBroadcasts.configuration.admin_root_type]
 
     # publish_at on the publishable child is when this broadcast is sent.
-    # seo stays off: a broadcast is an email, not a public page.
+    # Search fields stay off. The public page is the message itself.
     include RecordingStudio::Capabilities::Publishable.to(schedule: true, seo: false)
+
+    # Publishable uses this for the public URL. The admin title stays off that URL.
+    def slug
+      subject
+    end
 
     validates :title, :subject, presence: true
     validates :status, inclusion: { in: Campaign::TRANSITIONS.keys }

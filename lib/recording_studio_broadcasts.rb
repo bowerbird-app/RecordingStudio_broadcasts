@@ -18,7 +18,8 @@ module RecordingStudioBroadcasts
   NOTICE_LABEL_KEY = "recording_studio_broadcasts.notices.label"
   NOTICE_DESCRIPTION_KEY = "recording_studio_broadcasts.notices.description"
   NOTICE_TITLE_KEY = "recording_studio_broadcasts.notices.title"
-  NOTICE_BODY_KEY = "recording_studio_broadcasts.notices.body"
+  NOTICE_SHORT_KEY = "recording_studio_broadcasts.notices.short"
+  NOTICE_EMAIL_BODY_KEY = "recording_studio_broadcasts.notices.email_body"
   AFTER_SERVICE_LATCH = :recording_studio_broadcasts_publishable_after_service
   LIFECYCLE_LISTENERS = {
     published: ->(event) { Campaign.deliver_published(event.payload) },
@@ -80,6 +81,10 @@ module RecordingStudioBroadcasts
       install_lifecycle_listeners!
       install_publishable_after_service!
       SentPublishableLock.install!
+    end
+
+    def register_notice!
+      Notice.register!
     end
 
     private
