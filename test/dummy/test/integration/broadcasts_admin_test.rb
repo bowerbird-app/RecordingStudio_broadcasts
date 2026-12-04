@@ -239,6 +239,10 @@ class BroadcastsAdminTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, 'data-recording-studio-default-layout="true"'
     refute_includes response.body, "max-w-md"
+    assert_includes response.body, "fp-card"
+    assert_includes response.body, "border border-[var(--card-border-color)]"
+    refute_includes response.body, "border-[length:var(--card-border-width)]"
+    assert_includes response.body, "default_background"
     assert_includes response.body, "October&#39;s notes"
     refute_includes response.body, "October&amp;#39;s notes"
     assert_includes response.body, "The public note."
