@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [0.9.0]
+
+### Changed
+
+- A broadcast goes out on the channels each person already uses. Product updates default to email and the in-app inbox. Channel plugins that are registered when the type is prepared are available too, and stay off until that person turns them on. Broadcasts no longer passes `channels: [:email]` or `inbox: false`.
+- A published broadcast has a public page with the subject, the publish date, and the message in a card. Under the card is a link to notification settings. The page uses Recording Studio's default layout, `recording_studio/default_layout`, and opts into its default background with `recording_studio_background_image`. Broadcasts registers the public renderer without a layout, so `RecordingStudioPublishable.configuration.layout` and `RecordingStudio.configuration.layout` still apply. `RecordingStudio.configuration.default_background_image` changes the backdrop. Every notice links to the page. Email includes the full message and a "View online" link. Shorter channels show the subject and the link. Drafts, scheduled sends, and unpublished broadcasts have no public page.
+- The composer says a published broadcast is public.
+- A finished send moves to Sent. Completing it uses the actor who started the send, because the delivery job has no current actor.
+
+### Security
+
+- The development Gemfile and the dummy app pin Rack `3.2.9`. `3.2.8` matches [GHSA-58mf-c3jj-277p](https://github.com/rack/rack/security/advisories/GHSA-58mf-c3jj-277p), [GHSA-frgv-948x-h96g](https://github.com/rack/rack/security/advisories/GHSA-frgv-948x-h96g), and [GHSA-r243-pfwh-7rpx](https://github.com/rack/rack/security/advisories/GHSA-r243-pfwh-7rpx).
+
+### Upgrade notes
+
+- There is no Broadcasts migration. The idempotency key stays `broadcast/<recording id>`.
+- The gemspec does not depend on Rack. In the host Gemfile.lock, move `rack` to `3.2.9` or newer on the `3.2` line.
+- People who only turned email off will now also get the inbox, unless they turn that off too. Someone who turned every channel off still gets nothing.
+- A host that assumed every recipient got email, and only email, should re-read the audience counts. Ready now means at least one channel would deliver.
+- Compare [v0.8.0...v0.9.0](https://github.com/bowerbird-app/RecordingStudio_broadcasts/compare/v0.8.0...v0.9.0).
+
 ## [0.7.1]
 
 ### Security

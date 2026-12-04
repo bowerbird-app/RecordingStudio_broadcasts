@@ -4,7 +4,7 @@ require "test_helper"
 
 class RecordingStudioBroadcastsTest < Minitest::Test
   def test_version_matches_release
-    assert_equal "0.8.0", ::RecordingStudioBroadcasts::VERSION
+    assert_equal "0.9.0", ::RecordingStudioBroadcasts::VERSION
   end
 
   def test_engine_exists
@@ -69,11 +69,12 @@ class RecordingStudioBroadcastsTest < Minitest::Test
     readme = File.read(File.expand_path("../README.md", __dir__))
 
     assert_includes readme, github_gem_pin(
-      "recording_studio_broadcasts", "~> 0.8", "RecordingStudio_broadcasts", "v0.8.0"
+      "recording_studio_broadcasts", "~> 0.9", "RecordingStudio_broadcasts", "v0.9.0"
     )
     assert_includes readme, github_gem_pin(
       "recording_studio_publishable", "~> 1.5", "RecordingStudio_publishable", "v1.5.0"
     )
+    refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.8.0"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.7.1"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.7.0"'
     refute_includes readme, 'RecordingStudio_broadcasts", tag: "v0.6.0"'
@@ -205,6 +206,33 @@ class RecordingStudioBroadcastsTest < Minitest::Test
     assert rule_migration, "expected access rules migration in dummy db/migrate"
     assert_includes File.read(constraint_migration), "create_table :recording_studio_access_constraints"
     assert_includes File.read(rule_migration), "create_table :recording_studio_access_rules"
+  end
+
+  def test_public_renderer_does_not_hard_code_a_layout
+    engine = File.read(File.expand_path("../lib/recording_studio_broadcasts/engine.rb", __dir__))
+    registration = engine[/register_public_renderer\(.*?\)/m]
+
+    assert_includes registration, 'controller: "recording_studio_broadcasts/publications"'
+    refute_includes registration, "layout:"
+
+    controller = File.read(
+      File.expand_path("../app/controllers/recording_studio_broadcasts/application_controller.rb", __dir__)
+    )
+    assert_includes controller, "recording_studio_layout { RecordingStudioPublishable.configuration.layout }"
+    refute_includes controller, 'layout "application"'
+    refute_includes controller, "recording_studio/default_layout"
+  end
+
+  def test_public_page_uses_publish_at_and_the_notifications_settings_route
+    view = File.read(
+      File.expand_path("../app/views/recording_studio_broadcasts/publications/show.html.erb", __dir__)
+    )
+
+    assert_includes view, "publish_at"
+    assert_includes view, "I18n.l"
+    assert_includes view, "recording_studio_notifications.settings_path"
+    refute_includes view, "/notifications/settings"
+    assert_includes view, 'size: :"4xl"'
   end
 
   def test_dummy_app_uses_recording_studio_default_layout

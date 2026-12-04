@@ -5,7 +5,7 @@ module RecordingStudioBroadcasts
     key "broadcasts"
     icon :megaphone
     title "Broadcasts"
-    subtitle "Product updates sent by email"
+    subtitle "Updates on the channels people already use"
 
     button :new_broadcast, text: "New broadcast", style: :primary,
                            url: ->(context) { context.routes.new_broadcast_path },

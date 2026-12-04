@@ -20,6 +20,6 @@ Rails.application.routes.draw do
 
   root to: redirect("/admin")
 
-  # Publishable's public URL. Broadcasts registers a blank renderer for it.
+  # Publishable's public URL. Broadcasts registers the page renderer for it.
   mount RecordingStudioPublishable::Engine, at: "/"
 end

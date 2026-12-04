@@ -1,7 +1,16 @@
 en:
+  date:
+    formats:
+      broadcast_published: "%-d %B %Y"
   recording_studio_broadcasts:
+    publications:
+      settings: Notification settings
     notices:
       label: Product update
-      description: Email about what's new.
+      description: News on the channels you already use.
       title: "%{title}"
-      body: "%{body}"
+      short: "View online: %{url}"
+      email_body: |-
+        %{body}
+
+        View online: %{online_url}

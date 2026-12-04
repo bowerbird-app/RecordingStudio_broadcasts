@@ -7,9 +7,10 @@ Gem::Specification.new do |spec|
   spec.version     = RecordingStudioBroadcasts::VERSION
   spec.authors     = ["Bowerbird"]
   spec.homepage    = "https://github.com/bowerbird-app/RecordingStudio_broadcasts"
-  spec.summary     = "Site-wide email broadcasts for Recording Studio admins"
+  spec.summary     = "Product updates for Recording Studio admins, on the channels people already use"
   spec.description = "Write a product update in Recording Studio Admin, pick who gets it with host-defined filters, " \
-                     "preview the audience, and send it by email through Recording Studio Notifications."
+                     "preview the audience, and send it through Recording Studio Notifications. Each person gets it " \
+                     "on the channels they already use, with a link to the published page."
   spec.license     = "MIT"
   spec.required_ruby_version = ">= 3.3.0"
 

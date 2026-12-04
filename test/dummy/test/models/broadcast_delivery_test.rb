@@ -25,6 +25,30 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
 
   teardown { reset_tables! }
 
+  test "a send finishes as sent when the job has no current actor" do
+    queued = []
+    later = RecordingStudioNotifications::FanOutDeliveryJob.method(:perform_later)
+    RecordingStudioNotifications::FanOutDeliveryJob.stub(:perform_later, lambda { |*args|
+      queued << args
+      later.call(*args)
+    }) do
+      perform_enqueued_jobs(except: RecordingStudioNotifications::FanOutDeliveryJob) do
+        RecordingStudioBroadcasts.launch(@recording, actor: @ann)
+      end
+    end
+
+    assert_equal "sending", broadcast_status(@recording)
+    Current.actor = nil
+
+    assert_emails 2 do
+      queued.each { |args| RecordingStudioNotifications::FanOutDeliveryJob.perform_now(*args) }
+    end
+
+    assert_equal "completed", broadcast_status(@recording)
+    assert_equal @ann, @recording.events(actions: "updated", limit: 1).first.actor
+    refute_includes RecordingStudioBroadcasts::Campaign.actions_for(broadcast_status(@recording)), :cancel
+  end
+
   test "launch emails each ready person once and completes" do
     assert_emails 2 do
       perform_enqueued_jobs { RecordingStudioBroadcasts.launch(@recording, actor: @ann) }
@@ -38,9 +62,12 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
       recipient: @bob, idempotency_key: Delivery.idempotency_key(@recording)
     )
     assert_equal RecordingStudioBroadcasts::NOTICE_TITLE_KEY, notice.title_key
-    assert_equal RecordingStudioBroadcasts::NOTICE_BODY_KEY, notice.body_key
+    assert_nil notice.body_key
+    assert_nil notice.url
     assert_equal "What's new in October", notice.title
-    assert_equal "We shipped broadcasts.", notice.body
+    assert_equal "We shipped broadcasts.", notice.params["body"]
+    assert_includes notice.deliveries.map(&:channel), "in_app"
+    assert_includes notice.deliveries.map(&:channel), "email"
     assert_equal 1, text.scan("Unsubscribe:").size
     assert_match %r{\A<http://example.com/notifications/unsubscribe/product_update/email\?token=.+>\z},
                  mail["List-Unsubscribe"].value
@@ -66,6 +93,7 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
     end
 
     assert_equal %w[sent sent], Recipient.where(recording_id: @recording.id).pluck(:status)
+    assert_equal "broadcast/#{@recording.id}", key
     assert_equal 2, notifications_for(key).count
     Delivery.finish(@recording, @ann)
     assert_equal "completed", broadcast_status(@recording)
@@ -102,13 +130,34 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
     assert_equal "cancelled", broadcast_status(@recording)
   end
 
-  test "an email adapter delivery error marks that person failed and still sends the others" do
+  test "an email failure still delivers the inbox" do
     start_sending!
     adapter = RecordingStudioNotifications.channels.fetch(:email)
     original = adapter.method(:deliver)
 
     adapter.stub(:deliver, failure_for(@bob, original)) do
       assert_emails(1) { deliver! }
+    end
+
+    bob = Recipient.find_by!(recording_id: @recording.id, recipient_id: @bob.id)
+    notice = RecordingStudioNotifications::Notification.find(bob.notification_id)
+    assert_equal "sent", bob.status
+    assert_predicate notice.deliveries.find_by!(channel: "in_app"), :delivered?
+    refute_predicate notice.deliveries.find_by!(channel: "email"), :delivered?
+    assert_equal "sent", Recipient.find_by!(recording_id: @recording.id, recipient_id: @ann.id).status
+    assert_equal "completed", broadcast_status(@recording)
+  end
+
+  test "a failure on every channel marks that person failed and still sends the others" do
+    start_sending!
+    adapter = RecordingStudioNotifications.channels.fetch(:email)
+    original = adapter.method(:deliver)
+
+    inbox = RecordingStudioNotifications.channels.fetch(:in_app)
+    inbox.stub(:deliver, ->(*) { raise RecordingStudioNotificationsEmail::DeliveryError, "inbox down" }) do
+      adapter.stub(:deliver, failure_for(@bob, original)) do
+        assert_emails(1) { deliver! }
+      end
     end
 
     bob = Recipient.find_by!(recording_id: @recording.id, recipient_id: @bob.id)
@@ -123,9 +172,11 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
 
   test "someone who turns product updates off after launch is skipped without a notification" do
     start_sending!
-    RecordingStudioNotifications::Preference.set!(
-      recipient: @bob, notification_type: :product_update, channel: :email, enabled: false
-    )
+    %i[email in_app].each do |channel|
+      RecordingStudioNotifications::Preference.set!(
+        recipient: @bob, notification_type: :product_update, channel: channel, enabled: false
+      )
+    end
 
     assert_no_difference -> { RecordingStudioNotifications::Notification.where(recipient_id: @bob.id).count } do
       assert_emails(1) { deliver! }
@@ -137,7 +188,7 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
     assert_equal "completed", broadcast_status(@recording)
   end
 
-  test "a suppressed address is skipped with reason suppressed" do
+  test "a suppressed address skips email and still delivers the inbox" do
     start_sending!
     RecordingStudioNotificationsEmail::Suppression.suppress!(
       address: "bob@example.com", reason: "complaint", provider: "test"
@@ -146,8 +197,27 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
     assert_emails(1) { deliver! }
 
     row = Recipient.find_by!(recording_id: @recording.id, recipient_id: @bob.id)
-    assert_equal [ "skipped", "suppressed" ], [ row.status, row.skip_reason ]
+    notice = RecordingStudioNotifications::Notification.find(row.notification_id)
+    assert_equal "sent", row.status
+    assert_predicate notice.deliveries.find_by!(channel: "in_app"), :delivered?
+    refute_predicate notice.deliveries.find_by!(channel: "email"), :delivered?
     assert_equal [ "ann@example.com" ], ActionMailer::Base.deliveries.flat_map(&:to)
+    assert_equal "completed", broadcast_status(@recording)
+  end
+
+  test "a suppressed address with the inbox turned off is skipped" do
+    start_sending!
+    RecordingStudioNotifications::Preference.set!(
+      recipient: @bob, notification_type: :product_update, channel: :in_app, enabled: false
+    )
+    RecordingStudioNotificationsEmail::Suppression.suppress!(
+      address: "bob@example.com", reason: "complaint", provider: "test"
+    )
+
+    assert_emails(1) { deliver! }
+
+    row = Recipient.find_by!(recording_id: @recording.id, recipient_id: @bob.id)
+    assert_equal [ "skipped", "suppressed" ], [ row.status, row.skip_reason ]
     assert_equal "completed", broadcast_status(@recording)
   end
 
@@ -162,7 +232,7 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
     mail = ActionMailer::Base.deliveries.last
     assert_equal subject_line, mail.subject
     assert_equal subject_line, notification.title
-    assert_equal body, notification.body
+    assert_nil notification.body_key
     assert_equal subject_line, notification.params["title"]
     assert_equal body, notification.params["body"]
     assert_includes mail.text_part.decoded, body
@@ -175,13 +245,116 @@ class BroadcastDeliveryTest < ActiveSupport::TestCase
     assert_includes I18n.load_path.map { |path| File.expand_path(path) }, locale.to_s
 
     assert_equal "Hello", I18n.t(RecordingStudioBroadcasts::NOTICE_TITLE_KEY, title: "Hello")
-    assert_equal "Body", I18n.t(RecordingStudioBroadcasts::NOTICE_BODY_KEY, body: "Body")
+    assert_equal "View online: /published/1/hello", I18n.t(
+      RecordingStudioBroadcasts::NOTICE_SHORT_KEY, url: "/published/1/hello"
+    )
+    assert_equal "Body\n\nView online: http://example.com/published/1/hello", I18n.t(
+      RecordingStudioBroadcasts::NOTICE_EMAIL_BODY_KEY,
+      body: "Body", online_url: "http://example.com/published/1/hello"
+    )
     assert_equal "Product update", RecordingStudioNotifications::Translation.translate(
       RecordingStudioBroadcasts::NOTICE_LABEL_KEY
     )
-    assert_equal "Email about what's new.", RecordingStudioNotifications::Translation.translate(
+    assert_equal "News on the channels you already use.", RecordingStudioNotifications::Translation.translate(
       RecordingStudioBroadcasts::NOTICE_DESCRIPTION_KEY
     )
+  end
+
+  test "someone who turns email off still gets the inbox" do
+    start_sending!
+    RecordingStudioNotifications::Preference.set!(
+      recipient: @bob, notification_type: :product_update, channel: :email, enabled: false
+    )
+
+    assert_emails(1) { deliver! }
+
+    row = Recipient.find_by!(recording_id: @recording.id, recipient_id: @bob.id)
+    notice = RecordingStudioNotifications::Notification.find(row.notification_id)
+    assert_equal "sent", row.status
+    assert_predicate notice.deliveries.find_by!(channel: "in_app"), :delivered?
+    assert_nil notice.deliveries.find_by(channel: "email")
+    assert_equal [ "ann@example.com" ], ActionMailer::Base.deliveries.flat_map(&:to)
+  end
+
+  test "someone who opted out of every channel is left out of the audience" do
+    %i[email in_app].each do |channel|
+      RecordingStudioNotifications::Preference.set!(
+        recipient: @bob, notification_type: :product_update, channel: channel, enabled: false
+      )
+    end
+
+    assert_emails(1) do
+      perform_enqueued_jobs { RecordingStudioBroadcasts.launch(@recording, actor: @ann) }
+    end
+
+    assert_nil Recipient.find_by(recording_id: @recording.id, recipient_id: @bob.id)
+    assert_nil RecordingStudioNotifications::Notification.find_by(
+      recipient: @bob, idempotency_key: Delivery.idempotency_key(@recording)
+    )
+    assert_equal "sent", Recipient.find_by!(recording_id: @recording.id, recipient_id: @ann.id).status
+  end
+
+  test "the audience filter leaves people outside it with nothing" do
+    create_user("old@example.com", created_at: Time.zone.parse("2000-01-01"))
+    future = create_user("future@example.com", created_at: Time.zone.parse("2100-01-01"))
+    recording = create_broadcast(filter_params: { "registered_after" => "2099-12-31" })
+
+    perform_enqueued_jobs { RecordingStudioBroadcasts.launch(recording, actor: @ann) }
+
+    assert_equal [ future.id ], Recipient.where(recording_id: recording.id).pluck(:recipient_id)
+    assert_nil RecordingStudioNotifications::Notification.find_by(
+      recipient_id: @bob.id, idempotency_key: Delivery.idempotency_key(recording)
+    )
+  end
+
+  test "a send by someone who cannot send leaves the draft and reaches nobody" do
+    stranger = create_user("stranger@example.com")
+
+    assert_no_emails do
+      assert_no_enqueued_jobs { RecordingStudioBroadcasts.launch(@recording, actor: stranger) }
+    end
+
+    assert_equal "draft", broadcast_status(@recording)
+    assert_equal 0, Recipient.where(recording_id: @recording.id).count
+  end
+
+  test "launch sends through a background job" do
+    assert_enqueued_with(job: RecordingStudioBroadcasts::DeliverBroadcastJob, args: [ @recording, @ann ]) do
+      RecordingStudioBroadcasts.launch(@recording, actor: @ann)
+    end
+
+    assert_equal "sending", broadcast_status(@recording)
+    assert_equal 2, Recipient.where(recording_id: @recording.id, status: "pending").count
+  end
+
+  test "a published send links every channel to the public page" do
+    perform_enqueued_jobs { RecordingStudioBroadcasts.publish_now(@recording, actor: @ann) }
+
+    notice = RecordingStudioNotifications::Notification.find_by!(
+      recipient: @bob, idempotency_key: Delivery.idempotency_key(@recording)
+    )
+    assert_match %r{\A/published/}, notice.url
+    assert_equal RecordingStudioBroadcasts::NOTICE_SHORT_KEY, notice.body_key
+    assert_equal "View online: #{notice.url}", notice.body
+    assert_equal "What's new in October", notice.title
+    mail = ActionMailer::Base.deliveries.find { |message| message.to == [ "bob@example.com" ] }
+    text = mail.text_part.decoded
+    assert_includes text, "We shipped broadcasts."
+    assert_includes text, "View online: http://example.com#{notice.url}"
+    html = mail.html_part.decoded
+    assert_includes html, "We shipped broadcasts."
+    assert_includes html, %(href="http://example.com#{notice.url}")
+    assert_includes html, ">View online</a>"
+    assert_equal "completed", broadcast_status(@recording)
+    refute_includes RecordingStudioBroadcasts::Campaign.actions_for("completed"), :cancel
+  end
+
+  test "product updates use the channels notifications has registered" do
+    type = RecordingStudioNotifications.notification_types.fetch(:product_update)
+    assert_includes type.default_channels, :email
+    assert_includes type.default_channels, :in_app
+    assert_equal RecordingStudioNotifications.channels.keys.sort, type.available_channels.sort
+    assert type.inbox
   end
 
   test "a test send emails only the person asking and leaves the draft alone" do

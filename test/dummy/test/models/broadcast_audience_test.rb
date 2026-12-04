@@ -10,9 +10,11 @@ class BroadcastAudienceTest < ActiveSupport::TestCase
     @opted_out = create_user("optout@example.com", created_at: Time.zone.parse("2100-01-03"))
 
     RecordingStudioNotificationsEmail::Suppression.suppress!(address: "bounced@example.com", reason: "bounce", provider: "test")
-    RecordingStudioNotifications::Preference.set!(
-      recipient: @opted_out, notification_type: :product_update, channel: :email, enabled: false
-    )
+    %i[email in_app].each do |channel|
+      RecordingStudioNotifications::Preference.set!(
+        recipient: @opted_out, notification_type: :product_update, channel: channel, enabled: false
+      )
+    end
     Current.actor = @ready
     @recording = create_broadcast(filter_params: { "registered_after" => "2099-12-31" })
   end
@@ -26,7 +28,27 @@ class BroadcastAudienceTest < ActiveSupport::TestCase
       end
     end
 
-    assert_equal({ matching: 3, eligible: 1, excluded: 2 }, counts)
+    assert_equal({ matching: 3, eligible: 2, excluded: 1 }, counts)
+    assert RecordingStudioBroadcasts::Audience.eligible?(@ready)
+    assert RecordingStudioBroadcasts::Audience.eligible?(User.find_by!(email: "bounced@example.com"))
+    refute RecordingStudioBroadcasts::Audience.eligible?(@opted_out)
+  end
+
+  test "turning email off still leaves someone ready for the inbox" do
+    RecordingStudioNotifications::Preference.set!(
+      recipient: @ready, notification_type: :product_update, channel: :email, enabled: false
+    )
+
+    assert RecordingStudioBroadcasts::Audience.eligible?(@ready)
+  end
+
+  test "a suppressed address is left out when the inbox is off" do
+    bounced = User.find_by!(email: "bounced@example.com")
+    RecordingStudioNotifications::Preference.set!(
+      recipient: bounced, notification_type: :product_update, channel: :in_app, enabled: false
+    )
+
+    refute RecordingStudioBroadcasts::Audience.eligible?(bounced)
   end
 
   test "the registered filter narrows the host relation and blank values are ignored" do
@@ -45,6 +67,11 @@ class BroadcastAudienceTest < ActiveSupport::TestCase
   end
 
   test "preview uses the email channel address register" do
+    [ @ready, User.find_by!(email: "bounced@example.com") ].each do |user|
+      RecordingStudioNotifications::Preference.set!(
+        recipient: user, notification_type: :product_update, channel: :in_app, enabled: false
+      )
+    end
     RecordingStudioNotificationsEmail.config.recipients.register(User) do |user|
       user.email == "ready@example.com" ? "bounced@example.com" : user.email
     end
@@ -57,8 +84,10 @@ class BroadcastAudienceTest < ActiveSupport::TestCase
   test "snapshot inserts each ready person once" do
     2.times { RecordingStudioBroadcasts::Audience.snapshot!(@recording) }
 
-    rows = RecordingStudioBroadcasts::Recipient.where(recording_id: @recording.id)
-    assert_equal [ [ "User", @ready.id, "pending", admin_root_recording.id ] ],
-                 rows.pluck(:recipient_type, :recipient_id, :status, :root_recording_id)
+    rows = RecordingStudioBroadcasts::Recipient.where(recording_id: @recording.id).order(:recipient_id)
+    bounced = User.find_by!(email: "bounced@example.com")
+    assert_equal [ @ready.id, bounced.id ].sort, rows.pluck(:recipient_id).sort
+    assert_equal [ "pending" ], rows.pluck(:status).uniq
+    refute_includes rows.pluck(:recipient_id), @opted_out.id
   end
 end

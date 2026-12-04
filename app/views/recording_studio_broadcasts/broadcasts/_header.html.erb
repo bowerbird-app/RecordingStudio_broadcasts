@@ -1,7 +1,8 @@
 <% badge = local_assigns[:badge] %>
 <% subtitle = local_assigns[:subtitle] %>
-<% content_for(:title, title) if title.present? %>
-<% content_for(:subtitle, subtitle) if subtitle.present? %>
+<%# The layout strips these, which drops html safety, then escapes them. Pass the raw text. %>
+<% content_for(:title, title.to_s.html_safe) if title.present? %>
+<% content_for(:subtitle, subtitle.to_s.html_safe) if subtitle.present? %>
 <% flat_pack_page_nav(
      round: true,
      style: :default,
